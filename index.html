@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Back and Core Tracker</title>
+<meta name="description" content="Controle pessoal dos dias completos do Back and Core Program (Darebee).">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #f6f4ef; --surface: #ffffff; --surface-2: #efece4; --text: #1f2a2a; --muted: #6a7471;
+    --line: #e1ddd2; --accent: #0f766e; --accent-ink: #ffffff; --accent-soft: #d6ede9;
+    --today: #b45309; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 6px 20px rgba(0,0,0,.06);
+    --t-forca: #b4532a; --t-estab: #2f6fb3; --t-recup: #5b8a3c; --t-core: #8a4fb0; --t-equil: #b08a1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121716; --surface: #1b2220; --surface-2: #232b29; --text: #e8eeec; --muted: #93a09c;
+      --line: #2e3836; --accent: #2dd4bf; --accent-ink: #06201c; --accent-soft: #14403a;
+      --today: #fbbf24; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+      --t-forca: #f0925f; --t-estab: #6aa9ee; --t-recup: #93c46f; --t-core: #c08be6; --t-equil: #e3c04f;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121716; --surface: #1b2220; --surface-2: #232b29; --text: #e8eeec; --muted: #93a09c;
+    --line: #2e3836; --accent: #2dd4bf; --accent-ink: #06201c; --accent-soft: #14403a;
+    --today: #fbbf24; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+    --t-forca: #f0925f; --t-estab: #6aa9ee; --t-recup: #93c46f; --t-core: #c08be6; --t-equil: #e3c04f;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 0 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  header { padding: calc(20px + env(safe-area-inset-top)) 0 8px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+  .sub a { color: inherit; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .icon-btn { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; width: 40px; height: 40px; display: grid; place-items: center; flex: none; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; margin-top: 14px; }
+
+  .hero { display: flex; gap: 16px; align-items: center; }
+  .ring { --p: 0; width: 88px; height: 88px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--surface-2) 0); }
+  .ring > div { width: 68px; height: 68px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; text-align: center; font-weight: 700; line-height: 1.1; }
+  .ring small { display: block; font-weight: 500; color: var(--muted); font-size: .7rem; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; min-width: 0; }
+  .stat b { display: block; font-size: 1.25rem; line-height: 1.2; }
+  .stat span { color: var(--muted); font-size: .78rem; }
+
+  .next { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .next .label { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; }
+  .next .title { font-weight: 700; font-size: 1.1rem; }
+  .btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 600; min-height: 44px; }
+  .btn.secondary { background: var(--surface-2); color: var(--text); }
+  .btn.danger { background: transparent; color: #c0392b; border: 1px solid currentColor; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 18px 0 8px; font-size: .8rem; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .day { position: relative; aspect-ratio: 1 / 1; border-radius: 14px; border: 1px solid var(--line); background: var(--surface);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; overflow: hidden; }
+  .day::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--tc); }
+  .day .n { font-size: 1.2rem; font-weight: 700; }
+  .day .t { font-size: .62rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .day.done { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .day.done .t { color: inherit; opacity: .85; }
+  .day.done .n::after { content: " ✓"; font-size: .9rem; }
+  .day.next-up { outline: 3px solid var(--today); outline-offset: 1px; }
+  .day:focus-visible, .btn:focus-visible, .icon-btn:focus-visible { outline: 3px solid var(--today); outline-offset: 2px; }
+
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .tools .btn { flex: 1 1 auto; }
+  .runs { color: var(--muted); font-size: .85rem; margin-top: 12px; }
+
+  dialog { border: 0; border-radius: 20px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+    background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  .sheet { padding: 18px 18px 20px; }
+  .sheet-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .tag { display: inline-block; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--tc); }
+  .sheet h2 { margin: 2px 0 0; font-size: 1.35rem; }
+  .card-img { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    background: var(--surface-2); margin-top: 12px; position: relative; aspect-ratio: 1400 / 1980; cursor: zoom-in; }
+  .card-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .card-img .hint { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.65); color: #fff; font-size: .75rem; padding: 4px 10px; border-radius: 999px; }
+  .card-img.err { aspect-ratio: auto; padding: 18px 14px; cursor: default; color: var(--muted); font-size: .9rem; text-align: center; }
+  details.list { margin: 12px 0 14px; }
+  details.list summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+  details.list ul.ex { margin: 6px 0 0; }
+  dialog.lightbox { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; background: #111; overflow: auto; }
+  dialog.lightbox img { display: block; width: 100%; max-width: 900px; margin: 0 auto; touch-action: pinch-zoom pan-x pan-y; }
+  .lb-close { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 2; background: rgba(0,0,0,.7); color: #fff; border-color: rgba(255,255,255,.3); }
+  .how { color: var(--muted); font-size: .92rem; margin: 8px 0 12px; }
+  ul.ex { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  ul.ex li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--surface); }
+  ul.ex li + li { border-top: 1px solid var(--line); }
+  ul.ex li:nth-child(even) { background: var(--surface-2); }
+  ul.ex .q { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  ul.ex .name small { color: var(--muted); display: block; font-size: .78rem; }
+  label.note { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  textarea { width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+    background: var(--bg); color: var(--text); font: inherit; }
+  .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .actions .btn { flex: 1 1 140px; }
+  .doneinfo { color: var(--accent); font-weight: 600; font-size: .9rem; margin-top: 10px; }
+  .link { display: inline-block; margin-top: 10px; font-size: .88rem; color: var(--muted); }
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 12px; font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 380px) { .hero { flex-direction: column; align-items: stretch; } .ring { align-self: center; } }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Back and Core</h1>
+      <div class="sub">Challenge de 30 dias · <a id="siteLink" href="https://darebee.com/programs/back-and-core.html" target="_blank" rel="noopener">Darebee</a></div>
+    </div>
+    <button class="icon-btn" id="themeBtn" aria-label="Alternar tema claro/escuro" title="Alternar tema">🌓</button>
+  </header>
+
+  <section class="card hero" aria-label="Resumo">
+    <div class="ring" id="ring"><div><span id="ringTxt">0/30</span></div></div>
+    <div class="stats">
+      <div class="stat"><b id="sDone">0</b><span>dias feitos</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>seq. atual</span></div>
+      <div class="stat"><b id="sLeft">30</b><span>faltam</span></div>
+    </div>
+  </section>
+
+  <section class="card next" id="nextCard" aria-live="polite"></section>
+
+  <div class="legend" id="legend"></div>
+  <section class="grid" id="grid" aria-label="Dias do challenge"></section>
+
+  <div class="tools">
+    <button class="btn secondary" id="exportBtn">Exportar backup</button>
+    <button class="btn secondary" id="importBtn">Importar backup</button>
+    <button class="btn danger" id="resetBtn">Reiniciar programa</button>
+  </div>
+  <input type="file" id="importFile" accept="application/json" hidden>
+  <div class="runs" id="runs"></div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="sheet" id="sheet"></div>
+</dialog>
+<dialog id="lb" class="lightbox" aria-label="Cartão do treino ampliado">
+  <button class="icon-btn lb-close" id="lbClose" aria-label="Fechar">✕</button>
+  <img id="lbImg" alt="">
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Programa (fonte: darebee.com/programs/back-and-core.html) ---------- */
+  const TYPES = {
+    forca:  { label: 'Força', short: 'Força',       color: 'var(--t-forca)' },
+    estab:  { label: 'Estabilização', short: 'Estab.', color: 'var(--t-estab)' },
+    recup:  { label: 'Recuperação', short: 'Recup.', color: 'var(--t-recup)' },
+    core:   { label: 'Controle de core', short: 'Core', color: 'var(--t-core)' },
+    equil:  { label: 'Equilíbrio', short: 'Equil.',  color: 'var(--t-equil)' },
+  };
+  const CYCLE = ['forca', 'estab', 'recup', 'core', 'equil'];
+
+  const SETS = 'Séries retas: 4 séries de cada exercício, 30 s de descanso entre as séries.';
+  const HOLD = 'Cada posição por uma contagem de 10 · 4 séries · 30 s de descanso entre as séries.';
+  const SEQ60 = 'Seis posições de 60 s, uma após a outra (6 min no total), sem séries.';
+  const SIDES = 'Cada posição por uma contagem de 10, em sequência; depois repita tudo do outro lado.';
+  const reps = n => `${n} reps`;
+  const c10 = '10 s';
+  const m60 = '60 s';
+
+  const DAYS = [
+    { how: SETS, ex: [['Bridges', reps(10)], ['Flutter kicks', reps(10)], ['Side leg raises', reps(10)], ['Alternating arm and leg raises', reps(10), 'de quatro']] },
+    { how: HOLD, ex: [['Hollow hold', c10], ['Side plank hold', c10], ['Uneven plank hold', c10, 'um antebraço no chão, um braço à frente']] },
+    { how: SEQ60, ex: [['Chest opener', m60, 'em pé, mãos entrelaçadas atrás'], ['Neutral spine hold', m60, 'de quatro'], ['Cat stretch', m60], ["Child's pose", m60], ['Cobra stretch', m60], ['Back lift hold', m60, 'de bruços, braços ao lado do corpo']] },
+    { how: SETS, ex: [['Seagulls', reps(10)], ['Plank rolls', reps(10)], ['Plank leg raises', reps(10)], ['Side bridges', reps(10)]] },
+    { how: SIDES, ex: [['Quarter squat hold', c10, 'braços à frente'], ['Calf raise hold', c10, 'braços à frente'], ['Side leg raise hold', c10, 'em pé'], ['Front leg raise hold', c10, 'em pé'], ['Single-leg quarter squat hold', c10, 'pode se apoiar em algo']] },
+    { how: SETS, ex: [['Swimmers', reps(10)], ['Roll backs', reps(5)], ['Knee in and twists', reps(10)], ['Sitting twists', reps(10)]] },
+    { how: HOLD, ex: [['Plank hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'um braço estendido à frente'], ['Balance plank hold', c10, 'braço e perna opostos elevados']] },
+    { how: SETS, ex: [['Alternating arm and leg raises', reps(10), 'de quatro'], ['W-extensions', reps(10)], ['Back extensions', reps(10)], ['Knee rolls', reps(10)]] },
+    { how: SETS, ex: [['Up and down planks', reps(6)], ['Plank crunches', reps(6)], ['Side bridges', reps(12)]] },
+    { how: SIDES, ex: [['Knee raise hold', c10], ['Knee hug hold', c10, 'em pé'], ['Arrow hold', c10, 'em uma perna, tronco inclinado à frente'], ['Quad stretch hold', c10, 'em pé, braços abertos']] },
+
+    { how: SETS, ex: [['Bridges', reps(12)], ['Knee-to-elbow crunches', reps(12)], ['Side leg raises', reps(12)], ['Windshield wipers', reps(6)]] },
+    { how: HOLD, ex: [['Hollow hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'prancha de antebraço, um braço à frente']] },
+    { how: SEQ60, ex: [['Kneeling hold', m60, 'ereto, mãos nas coxas'], ['Embryo pose', m60], ["Child's pose", m60], ['Cobra stretch', m60], ['Prone rest', m60, 'de bruços, braços sob a testa'], ['Superman hold', m60]] },
+    { how: SETS, ex: [['Plank rotations', reps(12)], ['Side plank hold', c10], ['Plank rolls', reps(12)], ['Seagulls', reps(12)]] },
+    { how: 'Balanço de pernas: 10 reps (5 por perna). Alongamentos: contagem de 10 de cada lado.', ex: [['Side leg swings', reps(10), 'para o lado e cruzando'], ['Front leg swings', reps(10), 'da frente para trás'], ['Hamstring stretch', c10, 'cada lado'], ['Quad stretch', c10, 'cada lado'], ['Side leg raise hold', c10, 'cada lado']] },
+
+    { how: SETS, ex: [['Side leg raises', reps(12), 'em pé'], ['Knee-to-elbows', reps(12), 'em pé'], ['Side bends', reps(12)], ['Hip rotations', reps(12)]] },
+    { how: HOLD, ex: [['Hollow hold', c10], ['Balance plank hold', c10, 'braço e perna opostos elevados'], ['Side plank hold', c10]] },
+    { how: SETS, ex: [['Knee hugs', reps(12), 'de costas no chão'], ['Swimmers', reps(12)], ['Bow pose hold', c10], ['Knee rolls', reps(12)]] },
+    { how: SETS, ex: [['Plank crunches', reps(6)], ['Elbow plank leg raises', reps(12)], ['Side bridges', reps(12)]] },
+    { how: 'O treino mais curto do programa: 60 s com a perna direita (sentido horário) e 60 s com a esquerda (anti-horário) — 2 min no total.', ex: [['Star taps', '2 × 60 s', 'em uma perna, tocando os pontos de uma estrela imaginária']] },
+
+    { how: SETS, ex: [['Bridges', reps(14)], ['Quadruped knee-to-elbows', reps(14), 'de quatro'], ['Leg swings', reps(14), 'de quatro'], ['Alternating arm and leg raises', reps(14), 'de quatro']] },
+    { how: HOLD, ex: [['Side plank hold', c10], ['Side leg raise hold', c10, 'de lado no chão'], ['Hollow hold', c10]] },
+    { how: SEQ60, ex: [['Overhead reach', m60, 'em pé'], ['Clasped overhead reach', m60, 'postura aberta, mãos entrelaçadas'], ['Side lean', m60, '30 s para cada lado'], ['Standing backbend', m60], ['Overhead reach', m60, 'segunda vez, crescendo a cada expiração'], ['Forward hinge', m60, 'costas retas, braços à frente']] },
+    { how: SETS, ex: [['Up and down planks', reps(7)], ['Plank rolls', reps(14)], ['Seagulls', reps(14)]] },
+    { how: SIDES, ex: [['Knee raise hold', c10], ['Knee hug hold', c10, 'em pé'], ['Arrow hold', c10, 'em uma perna, tronco inclinado à frente'], ['Quad stretch hold', c10, 'em pé, braços abertos']] },
+
+    { how: SETS, ex: [['Reverse angels', reps(14)], ['Roll backs', reps(7)], ['Dead bugs', reps(14)], ['Sitting twists', reps(14)]] },
+    { how: HOLD, ex: [['Plank hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'um braço estendido à frente'], ['Balance plank hold', c10, 'braço e perna opostos elevados']] },
+    { how: SETS, ex: [['Back arches', reps(7), 'de quatro'], ['Alternating arm and leg raises', reps(14), 'de quatro'], ['Back extensions', reps(14)], ['Knee rolls', reps(14)]] },
+    { how: SETS, ex: [['Plank rotations', reps(14)], ['Shoulder taps', reps(14), 'em prancha'], ['Plank leg raises', reps(14)]] },
+    { how: 'Balanço de pernas: 10 reps (5 por perna). Posições: contagem de 10 de cada lado.', ex: [['Side leg swings', reps(10), 'para o lado e cruzando'], ['Front leg swings', reps(10), 'da frente para trás'], ['Knee raise hold', c10, 'punhos para cima'], ['Side leg raise hold', c10, 'em pé'], ['Quad stretch', c10, 'em pé']] },
+  ].map((d, i) => ({ n: i + 1, type: CYCLE[i % 5], ...d }));
+
+  const BASE_URL = 'https://darebee.com/programs/back-and-core.html';
+  const imgUrl = n => `https://darebee.com/images/programs/back-and-core/days/day${pad(n)}.jpg`;
+  const dayUrl = n => `${BASE_URL}?showall=&start=${n}`;
+
+  /* ---------- Estado (localStorage) ---------- */
+  const KEY = 'back-and-core-tracker:v1';
+  const blank = () => ({ completed: {}, notes: {}, runs: [] });
+  let state = blank();
+  let storageOk = true;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) state = Object.assign(blank(), JSON.parse(raw));
+  } catch (e) { storageOk = false; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { storageOk = false; } };
+
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today = () => iso(new Date());
+  const fmt = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+  const doneCount = () => Object.keys(state.completed).length;
+  const nextDay = () => DAYS.find(d => !state.completed[d.n]);
+
+  function streak() {
+    const dates = new Set(Object.values(state.completed));
+    const d = new Date();
+    if (!dates.has(iso(d))) d.setDate(d.getDate() - 1); // hoje ainda pode ser feito
+    let s = 0;
+    while (dates.has(iso(d))) { s++; d.setDate(d.getDate() - 1); }
+    return s;
+  }
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  /* ---------- Render ---------- */
+  function render() {
+    const done = doneCount();
+    $('ring').style.setProperty('--p', (done / 30) * 100);
+    $('ringTxt').innerHTML = `${done}/30<small>dias</small>`;
+    $('sDone').textContent = done;
+    $('sLeft').textContent = 30 - done;
+    $('sStreak').textContent = streak();
+
+    const nd = nextDay();
+    $('nextCard').innerHTML = nd
+      ? `<div><div class="label">Próximo treino</div><div class="title">Dia ${nd.n} · ${TYPES[nd.type].label}</div></div><button class="btn" data-open="${nd.n}">Abrir</button>`
+      : `<div><div class="label">Challenge completo 🎉</div><div class="title">Os 30 dias foram feitos!</div></div><button class="btn" id="restartBtn">Nova passagem</button>`;
+    const rb = $('restartBtn'); if (rb) rb.onclick = restart;
+
+    $('legend').innerHTML = CYCLE.map(k => `<span><i style="background:${TYPES[k].color}"></i>${TYPES[k].label}</span>`).join('');
+
+    $('grid').innerHTML = DAYS.map(d => {
+      const isDone = !!state.completed[d.n];
+      const cls = ['day', isDone ? 'done' : '', (nd && nd.n === d.n) ? 'next-up' : ''].join(' ');
+      return `<button class="${cls}" style="--tc:${TYPES[d.type].color}" data-open="${d.n}" aria-label="Dia ${d.n}, ${TYPES[d.type].label}${isDone ? ', completo em ' + fmt(state.completed[d.n]) : ''}"><span class="n">${d.n}</span><span class="t">${TYPES[d.type].short}</span></button>`;
+    }).join('');
+
+    $('runs').textContent = state.runs.length
+      ? `Passagens anteriores concluídas: ${state.runs.length} (${state.runs.map(r => fmt(r.finished)).join(', ')})`
+      : '';
+  }
+
+  function openDay(n) {
+    const d = DAYS[n - 1];
+    const doneOn = state.completed[n];
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    $('sheet').style.setProperty('--tc', TYPES[d.type].color);
+    $('sheet').innerHTML = `
+      <div class="sheet-head">
+        <div><span class="tag">${TYPES[d.type].label}</span><h2 id="dlgTitle">Dia ${d.n}</h2></div>
+        <button class="icon-btn" id="closeBtn" aria-label="Fechar">✕</button>
+      </div>
+      <button class="card-img" id="cardBtn" aria-label="Ampliar o cartão do Dia ${d.n}">
+        <img src="${imgUrl(n)}" alt="Cartão do treino do Dia ${d.n} (Darebee)" decoding="async" referrerpolicy="no-referrer"><span class="hint">Toque para ampliar</span>
+      </button>
+      <p class="how">${esc(d.how)}</p>
+      <details class="list"><summary>Lista de exercícios</summary>
+      <ul class="ex">${d.ex.map(([name, q, extra]) =>
+        `<li><span class="name">${esc(name)}${extra ? `<small>${esc(extra)}</small>` : ''}</span><span class="q">${esc(q)}</span></li>`).join('')}</ul></details>
+      <label class="note" for="noteBox">Anotações (só você vê)</label>
+      <textarea id="noteBox" placeholder="Como foi? Dor, carga, ajustes…">${esc(state.notes[n] || '')}</textarea>
+      ${doneOn ? `<div class="doneinfo">✓ Completo em ${fmt(doneOn)}</div>` : ''}
+      <div class="actions">
+        ${doneOn
+          ? `<button class="btn secondary" id="toggleBtn">Desmarcar dia</button>`
+          : `<button class="btn" id="toggleBtn">Marcar como completo</button>`}
+      </div>
+      <a class="link" href="${dayUrl(n)}" target="_blank" rel="noopener">Ver vídeos e cartões deste dia no Darebee ↗</a>`;
+    const dlg = $('dlg');
+    const noteBox = $('noteBox');
+    const saveNote = () => {
+      const v = noteBox.value.trim();
+      if (v) state.notes[n] = v; else delete state.notes[n];
+      save();
+    };
+    noteBox.addEventListener('input', saveNote);
+    $('closeBtn').onclick = () => dlg.close();
+    const cardBtn = $('cardBtn');
+    const img = cardBtn.querySelector('img');
+    img.onerror = () => {
+      cardBtn.classList.add('err'); cardBtn.disabled = true;
+      cardBtn.innerHTML = 'Não foi possível carregar a imagem (sem internet?). Use a lista de exercícios abaixo ou abra o link do Darebee.';
+      cardBtn.closest('.sheet').querySelector('details.list').open = true;
+    };
+    cardBtn.onclick = () => { $('lbImg').src = imgUrl(n); $('lbImg').alt = img.alt; $('lb').showModal(); $('lb').scrollTop = 0; };
+    $('toggleBtn').onclick = () => {
+      saveNote();
+      if (state.completed[n]) { delete state.completed[n]; toast(`Dia ${n} desmarcado`); }
+      else { state.completed[n] = today(); toast(`Dia ${n} completo! 💪`); }
+      save(); render(); dlg.close();
+      if (doneCount() === 30) toast('Challenge completo! 🎉');
+    };
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function restart() {
+    if (!confirm('Começar uma nova passagem? Os dias atuais serão limpos, e esta passagem fica registrada no histórico (se estiver completa).')) return;
+    if (doneCount() === 30) {
+      const dates = Object.values(state.completed).sort();
+      state.runs.push({ started: dates[0], finished: dates[dates.length - 1] });
+    }
+    state.completed = {}; state.notes = {};
+    save(); render(); toast('Nova passagem iniciada');
+  }
+
+  /* ---------- Eventos ---------- */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-open]');
+    if (b) openDay(+b.dataset.open);
+  });
+  $('lbClose').onclick = () => $('lb').close();
+  $('lb').addEventListener('click', e => { if (e.target === $('lb') || e.target === $('lbImg')) $('lb').close(); });
+  $('lb').addEventListener('close', () => { $('lbImg').removeAttribute('src'); });
+  $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
+  $('resetBtn').onclick = () => {
+    if (doneCount() === 0 && !Object.keys(state.notes).length) return toast('Nada para reiniciar');
+    restart();
+  };
+
+  $('exportBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify({ app: 'back-and-core-tracker', version: 1, ...state }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `back-and-core-backup-${today()}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || typeof data.completed !== 'object') throw new Error('formato');
+      if (!confirm('Importar este backup substitui o progresso atual. Continuar?')) return;
+      state = Object.assign(blank(), { completed: data.completed, notes: data.notes || {}, runs: data.runs || [] });
+      save(); render(); toast('Backup importado');
+    } catch (err) { toast('Arquivo de backup inválido'); }
+  };
+
+  const themeBtn = $('themeBtn');
+  try { const t = localStorage.getItem('back-and-core-tracker:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  themeBtn.onclick = () => {
+    const root = document.documentElement;
+    const isDark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = isDark ? 'light' : 'dark';
+    try { localStorage.setItem('back-and-core-tracker:theme', root.dataset.theme); } catch (e) {}
+  };
+
+  render();
+  if (!storageOk) toast('Armazenamento do navegador indisponível — o progresso não será salvo');
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
