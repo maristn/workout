@@ -1,6 +1,6 @@
 {
-  "name": "Back and Core – Challenge",
-  "short_name": "Back & Core",
+  "name": "Workout Tracker",
+  "short_name": "Workout",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

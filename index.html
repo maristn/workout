@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Back and Core Tracker</title>
-<meta name="description" content="Controle pessoal dos dias completos do Back and Core Program (Darebee).">
+<title>Workout Tracker</title>
+<meta name="description" content="Controle pessoal dos dias completos dos programas Back and Core e Mobility (Darebee).">
 <meta name="theme-color" content="#0f766e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -14,6 +14,7 @@
     --line: #e1ddd2; --accent: #0f766e; --accent-ink: #ffffff; --accent-soft: #d6ede9;
     --today: #b45309; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 6px 20px rgba(0,0,0,.06);
     --t-forca: #b4532a; --t-estab: #2f6fb3; --t-recup: #5b8a3c; --t-core: #8a4fb0; --t-equil: #b08a1c;
+    --m-quad: #c2410c; --m-spine: #2f6fb3; --m-shoulder: #8a4fb0; --m-neck: #0e7490; --m-legs: #5b8a3c; --m-body: #b08a1c; --m-flow: #be185d;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -21,6 +22,7 @@
       --line: #2e3836; --accent: #2dd4bf; --accent-ink: #06201c; --accent-soft: #14403a;
       --today: #fbbf24; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
       --t-forca: #f0925f; --t-estab: #6aa9ee; --t-recup: #93c46f; --t-core: #c08be6; --t-equil: #e3c04f;
+      --m-quad: #fb923c; --m-spine: #6aa9ee; --m-shoulder: #c08be6; --m-neck: #22d3ee; --m-legs: #93c46f; --m-body: #e3c04f; --m-flow: #f472b6;
     }
   }
   :root[data-theme="dark"] {
@@ -28,6 +30,7 @@
     --line: #2e3836; --accent: #2dd4bf; --accent-ink: #06201c; --accent-soft: #14403a;
     --today: #fbbf24; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
     --t-forca: #f0925f; --t-estab: #6aa9ee; --t-recup: #93c46f; --t-core: #c08be6; --t-equil: #e3c04f;
+      --m-quad: #fb923c; --m-spine: #6aa9ee; --m-shoulder: #c08be6; --m-neck: #22d3ee; --m-legs: #93c46f; --m-body: #e3c04f; --m-flow: #f472b6;
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -43,6 +46,11 @@
   .sub a { color: inherit; }
   button { font: inherit; color: inherit; cursor: pointer; }
   .icon-btn { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; width: 40px; height: 40px; display: grid; place-items: center; flex: none; }
+  .tabs { display: flex; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 14px; margin-top: 8px; }
+  .tab { flex: 1 1 0; min-width: 0; border: 0; background: transparent; border-radius: 10px; padding: 8px 6px; font-weight: 600; font-size: .95rem; line-height: 1.2; min-height: 44px; }
+  .tab small { display: block; font-weight: 500; color: var(--muted); font-size: .72rem; }
+  .tab[aria-selected="true"] { background: var(--surface); box-shadow: var(--shadow); }
+  .tab:focus-visible { outline: 3px solid var(--today); outline-offset: 1px; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; margin-top: 14px; }
 
   .hero { display: flex; gap: 16px; align-items: center; }
@@ -63,7 +71,13 @@
 
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 18px 0 8px; font-size: .8rem; color: var(--muted); }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .grid { --cols: 5; display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 8px; }
+  .grid.dense { gap: 6px; }
+  .grid.dense .day { border-radius: 11px; }
+  .grid.dense .day .n { font-size: 1.02rem; }
+  .grid.dense .day .t { font-size: .5rem; letter-spacing: .02em; }
+  .grid.dense .day.done .n::after { content: ""; }
+  .grid.dense .day.done .n { font-size: 1.1rem; }
   .day { position: relative; aspect-ratio: 1 / 1; border-radius: 14px; border: 1px solid var(--line); background: var(--surface);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; overflow: hidden; }
   .day::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--tc); }
@@ -122,11 +136,12 @@
 <main>
   <header>
     <div>
-      <h1>Back and Core</h1>
-      <div class="sub">Challenge de 30 dias · <a id="siteLink" href="https://darebee.com/programs/back-and-core.html" target="_blank" rel="noopener">Darebee</a></div>
+      <h1 id="title">Back and Core</h1>
+      <div class="sub" id="sub"></div>
     </div>
     <button class="icon-btn" id="themeBtn" aria-label="Alternar tema claro/escuro" title="Alternar tema">🌓</button>
   </header>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Programas"></nav>
 
   <section class="card hero" aria-label="Resumo">
     <div class="ring" id="ring"><div><span id="ringTxt">0/30</span></div></div>
@@ -140,12 +155,12 @@
   <section class="card next" id="nextCard" aria-live="polite"></section>
 
   <div class="legend" id="legend"></div>
-  <section class="grid" id="grid" aria-label="Dias do challenge"></section>
+  <section class="grid" id="grid"></section>
 
   <div class="tools">
     <button class="btn secondary" id="exportBtn">Exportar backup</button>
     <button class="btn secondary" id="importBtn">Importar backup</button>
-    <button class="btn danger" id="resetBtn">Reiniciar programa</button>
+    <button class="btn danger" id="resetBtn">Reiniciar este programa</button>
   </div>
   <input type="file" id="importFile" accept="application/json" hidden>
   <div class="runs" id="runs"></div>
@@ -164,25 +179,35 @@
 (() => {
   'use strict';
 
-  /* ---------- Programa (fonte: darebee.com/programs/back-and-core.html) ---------- */
-  const TYPES = {
-    forca:  { label: 'Força', short: 'Força',       color: 'var(--t-forca)' },
-    estab:  { label: 'Estabilização', short: 'Estab.', color: 'var(--t-estab)' },
-    recup:  { label: 'Recuperação', short: 'Recup.', color: 'var(--t-recup)' },
-    core:   { label: 'Controle de core', short: 'Core', color: 'var(--t-core)' },
-    equil:  { label: 'Equilíbrio', short: 'Equil.',  color: 'var(--t-equil)' },
+  /* ---------- Utilidades ---------- */
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today = () => iso(new Date());
+  const fmt = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const reps = n => `${n} reps`;
+  const cnt = n => `contagem de ${n}`;
+
+  /* ================= Programa 1: Back and Core (30 dias) =================
+     Fonte: darebee.com/programs/back-and-core.html */
+  const BC_TYPES = {
+    forca: { label: 'Força', short: 'Força', color: 'var(--t-forca)' },
+    estab: { label: 'Estabilização', short: 'Estab.', color: 'var(--t-estab)' },
+    recup: { label: 'Recuperação', short: 'Recup.', color: 'var(--t-recup)' },
+    core:  { label: 'Controle de core', short: 'Core', color: 'var(--t-core)' },
+    equil: { label: 'Equilíbrio', short: 'Equil.', color: 'var(--t-equil)' },
   };
-  const CYCLE = ['forca', 'estab', 'recup', 'core', 'equil'];
+  const BC_CYCLE = ['forca', 'estab', 'recup', 'core', 'equil'];
 
   const SETS = 'Séries retas: 4 séries de cada exercício, 30 s de descanso entre as séries.';
   const HOLD = 'Cada posição por uma contagem de 10 · 4 séries · 30 s de descanso entre as séries.';
   const SEQ60 = 'Seis posições de 60 s, uma após a outra (6 min no total), sem séries.';
   const SIDES = 'Cada posição por uma contagem de 10, em sequência; depois repita tudo do outro lado.';
-  const reps = n => `${n} reps`;
-  const c10 = '10 s';
+  const c10 = cnt(10);
   const m60 = '60 s';
 
-  const DAYS = [
+  const BC_DAYS = [
     { how: SETS, ex: [['Bridges', reps(10)], ['Flutter kicks', reps(10)], ['Side leg raises', reps(10)], ['Alternating arm and leg raises', reps(10), 'de quatro']] },
     { how: HOLD, ex: [['Hollow hold', c10], ['Side plank hold', c10], ['Uneven plank hold', c10, 'um antebraço no chão, um braço à frente']] },
     { how: SEQ60, ex: [['Chest opener', m60, 'em pé, mãos entrelaçadas atrás'], ['Neutral spine hold', m60, 'de quatro'], ['Cat stretch', m60], ["Child's pose", m60], ['Cobra stretch', m60], ['Back lift hold', m60, 'de bruços, braços ao lado do corpo']] },
@@ -217,33 +242,115 @@
     { how: SETS, ex: [['Back arches', reps(7), 'de quatro'], ['Alternating arm and leg raises', reps(14), 'de quatro'], ['Back extensions', reps(14)], ['Knee rolls', reps(14)]] },
     { how: SETS, ex: [['Plank rotations', reps(14)], ['Shoulder taps', reps(14), 'em prancha'], ['Plank leg raises', reps(14)]] },
     { how: 'Balanço de pernas: 10 reps (5 por perna). Posições: contagem de 10 de cada lado.', ex: [['Side leg swings', reps(10), 'para o lado e cruzando'], ['Front leg swings', reps(10), 'da frente para trás'], ['Knee raise hold', c10, 'punhos para cima'], ['Side leg raise hold', c10, 'em pé'], ['Quad stretch', c10, 'em pé']] },
-  ].map((d, i) => ({ n: i + 1, type: CYCLE[i % 5], ...d }));
+  ].map((d, i) => ({ n: i + 1, type: BC_CYCLE[i % 5], ...d }));
 
-  const BASE_URL = 'https://darebee.com/programs/back-and-core.html';
-  const imgUrl = n => `https://darebee.com/images/programs/back-and-core/days/day${pad(n)}.jpg`;
-  const dayUrl = n => `${BASE_URL}?showall=&start=${n}`;
+  /* ================= Programa 2: Mobility (28 dias) =================
+     Fonte: darebee.com/programs/mobility-program.html
+     4 semanas × 7 dias. Cada dia: quadris, coluna, ombros, pescoço e pulsos,
+     tornozelos e joelhos, corpo todo, fluxo. */
+  const MB_TYPES = {
+    quad:   { label: 'Quadris', short: 'Quadril', color: 'var(--m-quad)' },
+    spine:  { label: 'Coluna', short: 'Coluna', color: 'var(--m-spine)' },
+    shoulder: { label: 'Ombros', short: 'Ombros', color: 'var(--m-shoulder)' },
+    neck:   { label: 'Pescoço e pulsos', short: 'Pescoço', color: 'var(--m-neck)' },
+    legs:   { label: 'Tornozelos e joelhos', short: 'Pernas', color: 'var(--m-legs)' },
+    body:   { label: 'Corpo todo', short: 'Corpo', color: 'var(--m-body)' },
+    flow:   { label: 'Fluxo', short: 'Fluxo', color: 'var(--m-flow)' },
+  };
+  const MB_CYCLE = ['quad', 'spine', 'shoulder', 'neck', 'legs', 'body', 'flow'];
+  const MB_WEEK = [
+    'Semana 1 · Uma passagem pelo cartão, na ordem, sem descanso entre os exercícios. Os números são totais (20 balanços de perna = 10 por perna). Mova-se devagar, só até onde não dói.',
+    'Semana 2 · Uma passagem, sem descanso. Segure o fim das repetições por uma contagem de 3 antes de voltar.',
+    'Semana 3 · Uma passagem, sem descanso. Cada repetição na amplitude máxima que você tem.',
+    'Semana 4 · Duas passagens: faça o cartão inteiro e repita do começo, fluindo de um movimento para o outro sem parar.',
+  ];
+  const MB_FLOW = {
+    7: 'Semana 1 · Primeiro fluxo: passe de um exercício ao próximo sem parar. A última repetição de um vira a preparação do seguinte. Uma passagem.',
+    14: 'Semana 2 · Fluxo no chão, sem parar. Hoje não há pausas de 3 contagens: o que vale é a continuidade. Uma passagem.',
+    21: 'Semana 3 · Junta os dois fluxos anteriores. Uma passagem sem parar, cada repetição na amplitude máxima.',
+  };
+  const MB_EX = [
+    [['hip rotations', reps(20)], ['leg swings', reps(20), "metade de cada perna"], ['single hip rotations', reps(20)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['deep squat hold', cnt(20)]],
+    [['torso twists', reps(20)], ['side bends', reps(20)], ['forward bends', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(20)], ['knee rolls', reps(10)]],
+    [['arm circles', reps(20)], ['wide arm circles', reps(20)], ['W-extensions', reps(20), "em pé"], ['elbow clicks', reps(20)], ['elbows-together rotations', reps(20)], ['shoulder rolls', reps(20)]],
+    [['chin tucks', reps(10)], ['head turns', reps(10)], ['shrugs', reps(10)], ['wrist circles', reps(20)], ['wrist up-and-down stretches', reps(10)], ['wrist resistance presses', reps(10)]],
+    [['ankle circles', reps(20)], ['calf raises', reps(20)], ['knee circles', reps(20)], ['toe rolls', reps(20)], ['reverse lunges', reps(20)], ['quad stretch', cnt(40), "20 por perna"]],
+    [['wide arm circles', reps(10)], ['torso twists', reps(10)], ['single hip rotations', reps(10)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['cat / cow', reps(10)], ['deep squat hold', cnt(20)]],
+    [['around the world', reps(10)], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['back rotations', reps(10)], ['roll backs', reps(10)], ['half wipers', reps(10)]],
+    [['hip rotations', reps(10)], ['leg swings', reps(10), "metade de cada perna"], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['deep squat hold', cnt(30)], ['hip openers', reps(10)]],
+    [['torso twists', reps(10)], ['side bends', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(10)], ['roll backs', reps(10)], ['knee rolls', reps(10)]],
+    [['arm circles', reps(10)], ['W-extensions', reps(10), "em pé"], ['elbows-together rotations', reps(10)], ['overhead arm raises', reps(10)], ['shoulder rolls', reps(10)], ['shoulder taps', reps(10), "em pé"]],
+    [['chin tucks', reps(10)], ['head turns', reps(10)], ['shrugs', reps(10)], ['neck rotations', reps(10)], ['wrist up-and-down stretches', reps(10)], ['wrist up-and-down side stretches', reps(10)], ['wrist resistance presses', reps(10)]],
+    [['ankle circles', reps(10)], ['calf raises', reps(10)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['quad stretch', cnt(40), "20 por perna"]],
+    [['wide arm circles', reps(10)], ['torso twists', reps(10)], ['single hip rotations', reps(10)], ['side-to-side lunges', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(10)], ['deep squat hold', cnt(30)]],
+    [['plank into lunge', reps(10)], ['upward-downward dog', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(10)], ['roll backs', reps(10)], ['knee rolls', reps(10)]],
+    [['hip rotations', reps(20)], ['leg swings', reps(20), "metade de cada perna"], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['full bridges', reps(10)], ['sit-to-stands', reps(10)], ['deep squat hold', cnt(30)]],
+    [['torso twists', reps(20)], ['alt chest expansions', reps(10)], ['bird dog holds', reps(10)], ['back arches', reps(10)], ['back extensions', reps(10)], ['knee hug stretches', reps(10)], ['knee rolls', reps(10)]],
+    [['wide arm circles', reps(20)], ['W-extensions', reps(20), "em pé"], ['elbow clicks', reps(20)], ['elbows-together rotations', reps(20)], ['overhead arm raises', reps(10)], ['shoulder taps', reps(10), "em pé"]],
+    [['chin tucks', reps(10)], ['head turns', reps(10)], ['shrugs', reps(10)], ['neck rotations', reps(10)], ['wrist circles', reps(10)], ['wrist resistance presses', reps(10)], ['wrist up-and-down side stretches', reps(10)]],
+    [['ankle circles', reps(20)], ['calf raises', reps(20)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['deep squat hold', cnt(20)], ['balance hold', cnt(30), "15 por perna"]],
+    [['arm circles', reps(10)], ['torso twists', reps(10)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['cat / cow', reps(10)], ['full bridges', reps(10)], ['sit-to-stands', reps(10)], ['deep squat hold', cnt(30)]],
+    [['around the world', reps(10)], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['plank into lunge', reps(10)], ['upward-downward dog', reps(10)], ['roll backs', reps(10)], ['half wipers', reps(10)]],
+    [['hip rotations', reps(10)], ['leg swings', reps(10), "metade de cada perna"], ['side-to-side lunges', reps(10)], ['deep squat hold', cnt(20)], ['hip openers', reps(10)], ['half wipers', reps(10)]],
+    [['torso twists', reps(10)], ['side bends', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(10)], ['roll backs', reps(10)], ['knee rolls', reps(10)]],
+    [['wide arm circles', reps(10)], ['W-extensions', reps(10), "em pé"], ['elbows-together rotations', reps(10)], ['overhead arm raises', reps(10)], ['shoulder rolls', reps(10)], ['elbow clicks', reps(10)]],
+    [['chin tucks', reps(10)], ['head turns', reps(10)], ['shrugs', reps(10)], ['neck rotations', reps(10)], ['wrist circles', reps(10)], ['wrist up-and-down stretches', reps(10)], ['wrist resistance presses', reps(10)]],
+    [['ankle circles', reps(10)], ['calf raises', reps(10)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['balance hold', cnt(20), "10 por perna"]],
+    [['wide arm circles', reps(10)], ['torso twists', reps(10)], ['single hip rotations', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['plank into lunge', reps(10)], ['upward-downward dog', reps(10)], ['cat / cow', reps(10)], ['deep squat hold', cnt(20)]],
+    [['around the world', reps(10)], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['plank into lunge', reps(10)], ['cat / cow', reps(10)], ['full bridges', reps(10)], ['sit-to-stands', reps(10)], ['deep squat hold', cnt(20)]]
+  ];
+  const MB_DAYS = MB_EX.map((ex, i) => {
+    const n = i + 1;
+    return { n, type: MB_CYCLE[i % 7], how: MB_FLOW[n] || MB_WEEK[Math.floor(i / 7)], ex };
+  });
 
-  /* ---------- Estado (localStorage) ---------- */
-  const KEY = 'back-and-core-tracker:v1';
+  /* ---------- Registro de programas ---------- */
+  const PROGRAMS = {
+    backcore: {
+      id: 'backcore', tab: 'Back and Core', title: 'Back and Core', total: 30, cols: 5,
+      page: 'back-and-core.html', imgDir: 'back-and-core', types: BC_TYPES, cycle: BC_CYCLE, days: BC_DAYS,
+      key: 'back-and-core-tracker:v1', // chave original, mantida para não perder progresso já salvo
+    },
+    mobility: {
+      id: 'mobility', tab: 'Mobilidade', title: 'Mobilidade', total: 28, cols: 7,
+      page: 'mobility-program.html', imgDir: 'mobility', types: MB_TYPES, cycle: MB_CYCLE, days: MB_DAYS,
+      key: 'workout-tracker:mobility:v1',
+    },
+  };
+  const IDS = Object.keys(PROGRAMS);
+  const imgUrl = (p, n) => `https://darebee.com/images/programs/${p.imgDir}/days/day${pad(n)}.jpg`;
+  const pageUrl = p => `https://darebee.com/programs/${p.page}`;
+  const dayUrl = (p, n) => `${pageUrl(p)}?showall=&start=${n}`;
+
+  /* ---------- Estado (localStorage, um por programa) ---------- */
   const blank = () => ({ completed: {}, notes: {}, runs: [] });
-  let state = blank();
+  const states = {};
   let storageOk = true;
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) state = Object.assign(blank(), JSON.parse(raw));
-  } catch (e) { storageOk = false; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { storageOk = false; } };
+  const norm = o => Object.assign(blank(), {
+    completed: (o && typeof o.completed === 'object' && o.completed) || {},
+    notes: (o && typeof o.notes === 'object' && o.notes) || {},
+    runs: (o && Array.isArray(o.runs) && o.runs) || [],
+  });
+  function load(id) {
+    try { const raw = localStorage.getItem(PROGRAMS[id].key); return raw ? norm(JSON.parse(raw)) : blank(); }
+    catch (e) { storageOk = false; return blank(); }
+  }
+  IDS.forEach(id => { states[id] = load(id); });
+  const save = id => { try { localStorage.setItem(PROGRAMS[id].key, JSON.stringify(states[id])); } catch (e) { storageOk = false; } };
 
-  const $ = id => document.getElementById(id);
-  const pad = n => String(n).padStart(2, '0');
-  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const today = () => iso(new Date());
-  const fmt = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
-  const doneCount = () => Object.keys(state.completed).length;
-  const nextDay = () => DAYS.find(d => !state.completed[d.n]);
+  const SEL_KEY = 'workout-tracker:selected';
+  let cur = 'backcore';
+  try { const s = localStorage.getItem(SEL_KEY); if (PROGRAMS[s]) cur = s; } catch (e) {}
+  const fromHash = location.hash.slice(1);
+  if (PROGRAMS[fromHash]) cur = fromHash;
+
+  const P = () => PROGRAMS[cur];
+  const S = () => states[cur];
+  const doneOf = id => Object.keys(states[id].completed).length;
+  const nextDay = () => P().days.find(d => !S().completed[d.n]);
 
   function streak() {
-    const dates = new Set(Object.values(state.completed));
+    const dates = new Set(Object.values(S().completed));
     const d = new Date();
     if (!dates.has(iso(d))) d.setDate(d.getDate() - 1); // hoje ainda pode ser feito
     let s = 0;
@@ -258,64 +365,85 @@
 
   /* ---------- Render ---------- */
   function render() {
-    const done = doneCount();
-    $('ring').style.setProperty('--p', (done / 30) * 100);
-    $('ringTxt').innerHTML = `${done}/30<small>dias</small>`;
-    $('sDone').textContent = done;
-    $('sLeft').textContent = 30 - done;
-    $('sStreak').textContent = streak();
+    const p = P(), st = S(), total = p.total, done = doneOf(cur), nd = nextDay();
 
-    const nd = nextDay();
-    $('nextCard').innerHTML = nd
-      ? `<div><div class="label">Próximo treino</div><div class="title">Dia ${nd.n} · ${TYPES[nd.type].label}</div></div><button class="btn" data-open="${nd.n}">Abrir</button>`
-      : `<div><div class="label">Challenge completo 🎉</div><div class="title">Os 30 dias foram feitos!</div></div><button class="btn" id="restartBtn">Nova passagem</button>`;
-    const rb = $('restartBtn'); if (rb) rb.onclick = restart;
-
-    $('legend').innerHTML = CYCLE.map(k => `<span><i style="background:${TYPES[k].color}"></i>${TYPES[k].label}</span>`).join('');
-
-    $('grid').innerHTML = DAYS.map(d => {
-      const isDone = !!state.completed[d.n];
-      const cls = ['day', isDone ? 'done' : '', (nd && nd.n === d.n) ? 'next-up' : ''].join(' ');
-      return `<button class="${cls}" style="--tc:${TYPES[d.type].color}" data-open="${d.n}" aria-label="Dia ${d.n}, ${TYPES[d.type].label}${isDone ? ', completo em ' + fmt(state.completed[d.n]) : ''}"><span class="n">${d.n}</span><span class="t">${TYPES[d.type].short}</span></button>`;
+    $('tabs').innerHTML = IDS.map(id => {
+      const q = PROGRAMS[id];
+      return `<button role="tab" class="tab" aria-selected="${id === cur}" data-tab="${id}">${esc(q.tab)}<small>${doneOf(id)}/${q.total}</small></button>`;
     }).join('');
 
-    $('runs').textContent = state.runs.length
-      ? `Passagens anteriores concluídas: ${state.runs.length} (${state.runs.map(r => fmt(r.finished)).join(', ')})`
+    $('title').textContent = p.title;
+    $('sub').innerHTML = `Challenge de ${total} dias · <a href="${pageUrl(p)}" target="_blank" rel="noopener">Darebee</a>`;
+
+    $('ring').style.setProperty('--p', (done / total) * 100);
+    $('ringTxt').innerHTML = `${done}/${total}<small>dias</small>`;
+    $('sDone').textContent = done;
+    $('sLeft').textContent = total - done;
+    $('sStreak').textContent = streak();
+
+    $('nextCard').innerHTML = nd
+      ? `<div><div class="label">Próximo treino</div><div class="title">Dia ${nd.n} · ${p.types[nd.type].label}</div></div><button class="btn" data-open="${nd.n}">Abrir</button>`
+      : `<div><div class="label">Challenge completo 🎉</div><div class="title">Os ${total} dias foram feitos!</div></div><button class="btn" id="restartBtn">Nova passagem</button>`;
+    const rb = $('restartBtn'); if (rb) rb.onclick = restart;
+
+    $('legend').innerHTML = p.cycle.map(k => `<span><i style="background:${p.types[k].color}"></i>${p.types[k].label}</span>`).join('');
+
+    const grid = $('grid');
+    grid.style.setProperty('--cols', p.cols);
+    grid.classList.toggle('dense', p.cols > 5);
+    grid.setAttribute('aria-label', `Dias do challenge ${p.title}`);
+    grid.innerHTML = p.days.map(d => {
+      const isDone = !!st.completed[d.n];
+      const cls = ['day', isDone ? 'done' : '', (nd && nd.n === d.n) ? 'next-up' : ''].join(' ');
+      return `<button class="${cls}" style="--tc:${p.types[d.type].color}" data-open="${d.n}" aria-label="Dia ${d.n}, ${p.types[d.type].label}${isDone ? ', completo em ' + fmt(st.completed[d.n]) : ''}"><span class="n">${d.n}</span><span class="t">${p.types[d.type].short}</span></button>`;
+    }).join('');
+
+    $('runs').textContent = st.runs.length
+      ? `Passagens anteriores concluídas: ${st.runs.length} (${st.runs.map(r => fmt(r.finished)).join(', ')})`
       : '';
   }
 
+  function switchTo(id) {
+    if (!PROGRAMS[id] || id === cur) return;
+    cur = id;
+    try { localStorage.setItem(SEL_KEY, id); } catch (e) {}
+    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    render();
+    window.scrollTo({ top: 0 });
+  }
+
   function openDay(n) {
-    const d = DAYS[n - 1];
-    const doneOn = state.completed[n];
-    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    $('sheet').style.setProperty('--tc', TYPES[d.type].color);
+    const p = P(), st = S(), id = cur;
+    const d = p.days[n - 1];
+    const doneOn = st.completed[n];
+    $('sheet').style.setProperty('--tc', p.types[d.type].color);
     $('sheet').innerHTML = `
       <div class="sheet-head">
-        <div><span class="tag">${TYPES[d.type].label}</span><h2 id="dlgTitle">Dia ${d.n}</h2></div>
+        <div><span class="tag">${p.types[d.type].label} · ${esc(p.title)}</span><h2 id="dlgTitle">Dia ${d.n}</h2></div>
         <button class="icon-btn" id="closeBtn" aria-label="Fechar">✕</button>
       </div>
       <button class="card-img" id="cardBtn" aria-label="Ampliar o cartão do Dia ${d.n}">
-        <img src="${imgUrl(n)}" alt="Cartão do treino do Dia ${d.n} (Darebee)" decoding="async" referrerpolicy="no-referrer"><span class="hint">Toque para ampliar</span>
+        <img src="${imgUrl(p, n)}" alt="Cartão do treino do Dia ${d.n} (Darebee)" decoding="async" referrerpolicy="no-referrer"><span class="hint">Toque para ampliar</span>
       </button>
       <p class="how">${esc(d.how)}</p>
       <details class="list"><summary>Lista de exercícios</summary>
       <ul class="ex">${d.ex.map(([name, q, extra]) =>
         `<li><span class="name">${esc(name)}${extra ? `<small>${esc(extra)}</small>` : ''}</span><span class="q">${esc(q)}</span></li>`).join('')}</ul></details>
       <label class="note" for="noteBox">Anotações (só você vê)</label>
-      <textarea id="noteBox" placeholder="Como foi? Dor, carga, ajustes…">${esc(state.notes[n] || '')}</textarea>
+      <textarea id="noteBox" placeholder="Como foi? Dor, carga, ajustes…">${esc(st.notes[n] || '')}</textarea>
       ${doneOn ? `<div class="doneinfo">✓ Completo em ${fmt(doneOn)}</div>` : ''}
       <div class="actions">
         ${doneOn
           ? `<button class="btn secondary" id="toggleBtn">Desmarcar dia</button>`
           : `<button class="btn" id="toggleBtn">Marcar como completo</button>`}
       </div>
-      <a class="link" href="${dayUrl(n)}" target="_blank" rel="noopener">Ver vídeos e cartões deste dia no Darebee ↗</a>`;
+      <a class="link" href="${dayUrl(p, n)}" target="_blank" rel="noopener">Ver vídeos e cartões deste dia no Darebee ↗</a>`;
     const dlg = $('dlg');
     const noteBox = $('noteBox');
     const saveNote = () => {
       const v = noteBox.value.trim();
-      if (v) state.notes[n] = v; else delete state.notes[n];
-      save();
+      if (v) st.notes[n] = v; else delete st.notes[n];
+      save(id);
     };
     noteBox.addEventListener('input', saveNote);
     $('closeBtn').onclick = () => dlg.close();
@@ -326,45 +454,51 @@
       cardBtn.innerHTML = 'Não foi possível carregar a imagem (sem internet?). Use a lista de exercícios abaixo ou abra o link do Darebee.';
       cardBtn.closest('.sheet').querySelector('details.list').open = true;
     };
-    cardBtn.onclick = () => { $('lbImg').src = imgUrl(n); $('lbImg').alt = img.alt; $('lb').showModal(); $('lb').scrollTop = 0; };
+    cardBtn.onclick = () => { $('lbImg').src = imgUrl(p, n); $('lbImg').alt = img.alt; $('lb').showModal(); $('lb').scrollTop = 0; };
     $('toggleBtn').onclick = () => {
       saveNote();
-      if (state.completed[n]) { delete state.completed[n]; toast(`Dia ${n} desmarcado`); }
-      else { state.completed[n] = today(); toast(`Dia ${n} completo! 💪`); }
-      save(); render(); dlg.close();
-      if (doneCount() === 30) toast('Challenge completo! 🎉');
+      if (st.completed[n]) { delete st.completed[n]; toast(`Dia ${n} desmarcado`); }
+      else { st.completed[n] = today(); toast(`Dia ${n} completo! 💪`); }
+      save(id); render(); dlg.close();
+      if (doneOf(id) === p.total) toast('Challenge completo! 🎉');
     };
     if (!dlg.open) dlg.showModal();
   }
 
   function restart() {
-    if (!confirm('Começar uma nova passagem? Os dias atuais serão limpos, e esta passagem fica registrada no histórico (se estiver completa).')) return;
-    if (doneCount() === 30) {
-      const dates = Object.values(state.completed).sort();
-      state.runs.push({ started: dates[0], finished: dates[dates.length - 1] });
+    const p = P(), st = S();
+    if (!confirm(`Começar uma nova passagem de ${p.title}? Os dias atuais serão limpos, e esta passagem fica registrada no histórico (se estiver completa).`)) return;
+    if (doneOf(cur) === p.total) {
+      const dates = Object.values(st.completed).sort();
+      st.runs.push({ started: dates[0], finished: dates[dates.length - 1] });
     }
-    state.completed = {}; state.notes = {};
-    save(); render(); toast('Nova passagem iniciada');
+    st.completed = {}; st.notes = {};
+    save(cur); render(); toast('Nova passagem iniciada');
   }
 
   /* ---------- Eventos ---------- */
   document.addEventListener('click', e => {
+    const t = e.target.closest('[data-tab]');
+    if (t) return switchTo(t.dataset.tab);
     const b = e.target.closest('[data-open]');
     if (b) openDay(+b.dataset.open);
   });
+  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (PROGRAMS[h]) switchTo(h); });
   $('lbClose').onclick = () => $('lb').close();
   $('lb').addEventListener('click', e => { if (e.target === $('lb') || e.target === $('lbImg')) $('lb').close(); });
   $('lb').addEventListener('close', () => { $('lbImg').removeAttribute('src'); });
   $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
   $('resetBtn').onclick = () => {
-    if (doneCount() === 0 && !Object.keys(state.notes).length) return toast('Nada para reiniciar');
+    if (doneOf(cur) === 0 && !Object.keys(S().notes).length) return toast('Nada para reiniciar');
     restart();
   };
 
   $('exportBtn').onclick = () => {
-    const blob = new Blob([JSON.stringify({ app: 'back-and-core-tracker', version: 1, ...state }, null, 2)], { type: 'application/json' });
+    const payload = { app: 'workout-tracker', version: 2, programs: {} };
+    IDS.forEach(id => { payload.programs[id] = states[id]; });
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `back-and-core-backup-${today()}.json`;
+    a.href = URL.createObjectURL(blob); a.download = `workout-backup-${today()}.json`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $('importBtn').onclick = () => $('importFile').click();
@@ -373,10 +507,18 @@
     if (!f) return;
     try {
       const data = JSON.parse(await f.text());
-      if (!data || typeof data.completed !== 'object') throw new Error('formato');
-      if (!confirm('Importar este backup substitui o progresso atual. Continuar?')) return;
-      state = Object.assign(blank(), { completed: data.completed, notes: data.notes || {}, runs: data.runs || [] });
-      save(); render(); toast('Backup importado');
+      let incoming; // { id: estado }
+      if (data && data.programs && typeof data.programs === 'object') {
+        incoming = {};
+        IDS.forEach(id => { if (data.programs[id]) incoming[id] = norm(data.programs[id]); });
+      } else if (data && typeof data.completed === 'object') {
+        incoming = { backcore: norm(data) }; // backup antigo (v1): só Back and Core
+      }
+      if (!incoming || !Object.keys(incoming).length) throw new Error('formato');
+      const names = Object.keys(incoming).map(id => PROGRAMS[id].title).join(' e ');
+      if (!confirm(`Importar este backup substitui o progresso atual de: ${names}. Continuar?`)) return;
+      Object.keys(incoming).forEach(id => { states[id] = incoming[id]; save(id); });
+      render(); toast('Backup importado');
     } catch (err) { toast('Arquivo de backup inválido'); }
   };
 
