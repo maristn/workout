@@ -649,7 +649,7 @@
       </button>
       <p class="how">${esc(d.how)}</p>
       ${full.some(s => s.secs) ? `<button class="btn guided" id="guidedBtn">▶ Start guided workout<small>${full.length} steps · beeps when each countdown ends</small></button>` : ''}
-      <details class="list" open><summary>Exercise list</summary>
+      <details class="list"><summary>Exercise list</summary>
       <ul class="ex">${d.ex.map((ex, i) => {
         const [name, q, extra] = ex;
         const run = timing(ex, d).kind === 'hold' || d.sets > 1;
