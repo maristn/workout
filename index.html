@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Workout Tracker</title>
-<meta name="description" content="Controle pessoal dos dias completos dos programas Back and Core e Mobility (Darebee).">
+<meta name="description" content="Personal tracker for the completed days of the Back and Core and Mobility programs (Darebee).">
 <meta name="theme-color" content="#0f766e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -75,7 +75,7 @@
   .grid.dense { gap: 6px; }
   .grid.dense .day { border-radius: 11px; }
   .grid.dense .day .n { font-size: 1.02rem; }
-  .grid.dense .day .t { font-size: .5rem; letter-spacing: .02em; }
+  .grid.dense .day .t { font-size: .46rem; letter-spacing: 0; }
   .grid.dense .day.done .n::after { content: ""; }
   .grid.dense .day.done .n { font-size: 1.1rem; }
   .day { position: relative; aspect-ratio: 1 / 1; border-radius: 14px; border: 1px solid var(--line); background: var(--surface);
@@ -128,6 +128,7 @@
   .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg);
     padding: 10px 16px; border-radius: 12px; font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
   .toast.show { opacity: 1; }
+  @media (max-width: 360px) { .grid.dense .day .t { font-size: .4rem; } }
   @media (max-width: 380px) { .hero { flex-direction: column; align-items: stretch; } .ring { align-self: center; } }
   @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>
@@ -139,16 +140,16 @@
       <h1 id="title">Back and Core</h1>
       <div class="sub" id="sub"></div>
     </div>
-    <button class="icon-btn" id="themeBtn" aria-label="Alternar tema claro/escuro" title="Alternar tema">🌓</button>
+    <button class="icon-btn" id="themeBtn" aria-label="Toggle light/dark theme" title="Toggle theme">🌓</button>
   </header>
-  <nav class="tabs" id="tabs" role="tablist" aria-label="Programas"></nav>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Programs"></nav>
 
-  <section class="card hero" aria-label="Resumo">
+  <section class="card hero" aria-label="Summary">
     <div class="ring" id="ring"><div><span id="ringTxt">0/30</span></div></div>
     <div class="stats">
-      <div class="stat"><b id="sDone">0</b><span>dias feitos</span></div>
-      <div class="stat"><b id="sStreak">0</b><span>seq. atual</span></div>
-      <div class="stat"><b id="sLeft">30</b><span>faltam</span></div>
+      <div class="stat"><b id="sDone">0</b><span id="sDoneLbl">days done</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>streak</span></div>
+      <div class="stat"><b id="sLeft">30</b><span>to go</span></div>
     </div>
   </section>
 
@@ -158,9 +159,9 @@
   <section class="grid" id="grid"></section>
 
   <div class="tools">
-    <button class="btn secondary" id="exportBtn">Exportar backup</button>
-    <button class="btn secondary" id="importBtn">Importar backup</button>
-    <button class="btn danger" id="resetBtn">Reiniciar este programa</button>
+    <button class="btn secondary" id="exportBtn">Export backup</button>
+    <button class="btn secondary" id="importBtn">Import backup</button>
+    <button class="btn danger" id="resetBtn">Reset this program</button>
   </div>
   <input type="file" id="importFile" accept="application/json" hidden>
   <div class="runs" id="runs"></div>
@@ -169,8 +170,8 @@
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="sheet" id="sheet"></div>
 </dialog>
-<dialog id="lb" class="lightbox" aria-label="Cartão do treino ampliado">
-  <button class="icon-btn lb-close" id="lbClose" aria-label="Fechar">✕</button>
+<dialog id="lb" class="lightbox" aria-label="Enlarged workout card">
+  <button class="icon-btn lb-close" id="lbClose" aria-label="Close">✕</button>
   <img id="lbImg" alt="">
 </dialog>
 <div class="toast" id="toast" role="status"></div>
@@ -179,124 +180,125 @@
 (() => {
   'use strict';
 
-  /* ---------- Utilidades ---------- */
+  /* ---------- Utilities ---------- */
   const $ = id => document.getElementById(id);
   const pad = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => iso(new Date());
-  const fmt = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fmt = s => { const [y, m, d] = s.split('-'); return `${MONTHS[+m - 1]} ${+d}, ${y}`; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const reps = n => `${n} reps`;
-  const cnt = n => `contagem de ${n}`;
+  const cnt = n => `${n}-count`;
 
-  /* ================= Programa 1: Back and Core (30 dias) =================
-     Fonte: darebee.com/programs/back-and-core.html */
+  /* ================= Program 1: Back and Core (30 days) =================
+     Source: darebee.com/programs/back-and-core.html */
   const BC_TYPES = {
-    forca: { label: 'Força', short: 'Força', color: 'var(--t-forca)' },
-    estab: { label: 'Estabilização', short: 'Estab.', color: 'var(--t-estab)' },
-    recup: { label: 'Recuperação', short: 'Recup.', color: 'var(--t-recup)' },
-    core:  { label: 'Controle de core', short: 'Core', color: 'var(--t-core)' },
-    equil: { label: 'Equilíbrio', short: 'Equil.', color: 'var(--t-equil)' },
+    forca: { label: 'Strength', short: 'Strength', color: 'var(--t-forca)' },
+    estab: { label: 'Stabilization', short: 'Stabil.', color: 'var(--t-estab)' },
+    recup: { label: 'Recovery', short: 'Recovery', color: 'var(--t-recup)' },
+    core:  { label: 'Core Control', short: 'Core', color: 'var(--t-core)' },
+    equil: { label: 'Balance', short: 'Balance', color: 'var(--t-equil)' },
   };
   const BC_CYCLE = ['forca', 'estab', 'recup', 'core', 'equil'];
 
-  const SETS = 'Séries retas: 4 séries de cada exercício, 30 s de descanso entre as séries.';
-  const HOLD = 'Cada posição por uma contagem de 10 · 4 séries · 30 s de descanso entre as séries.';
-  const SEQ60 = 'Seis posições de 60 s, uma após a outra (6 min no total), sem séries.';
-  const SIDES = 'Cada posição por uma contagem de 10, em sequência; depois repita tudo do outro lado.';
+  const SETS = 'Straight sets: 4 sets of each exercise, 30 s rest between sets.';
+  const HOLD = 'Hold each position for a 10-count · 4 sets · 30 s rest between sets.';
+  const SEQ60 = 'Six positions of 60 s each, one after another (6 min total), no sets.';
+  const SIDES = 'Hold each position for a 10-count, one after another; then repeat everything on the other side.';
   const c10 = cnt(10);
   const m60 = '60 s';
 
   const BC_DAYS = [
-    { how: SETS, ex: [['Bridges', reps(10)], ['Flutter kicks', reps(10)], ['Side leg raises', reps(10)], ['Alternating arm and leg raises', reps(10), 'de quatro']] },
-    { how: HOLD, ex: [['Hollow hold', c10], ['Side plank hold', c10], ['Uneven plank hold', c10, 'um antebraço no chão, um braço à frente']] },
-    { how: SEQ60, ex: [['Chest opener', m60, 'em pé, mãos entrelaçadas atrás'], ['Neutral spine hold', m60, 'de quatro'], ['Cat stretch', m60], ["Child's pose", m60], ['Cobra stretch', m60], ['Back lift hold', m60, 'de bruços, braços ao lado do corpo']] },
+    { how: SETS, ex: [['Bridges', reps(10)], ['Flutter kicks', reps(10)], ['Side leg raises', reps(10)], ['Alternating arm and leg raises', reps(10), 'on all fours']] },
+    { how: HOLD, ex: [['Hollow hold', c10], ['Side plank hold', c10], ['Uneven plank hold', c10, 'one forearm down, one arm reaching ahead']] },
+    { how: SEQ60, ex: [['Chest opener', m60, 'standing, hands clasped behind the back'], ['Neutral spine hold', m60, 'on all fours'], ['Cat stretch', m60], ["Child's pose", m60], ['Cobra stretch', m60], ['Back lift hold', m60, 'face down, arms back along the sides']] },
     { how: SETS, ex: [['Seagulls', reps(10)], ['Plank rolls', reps(10)], ['Plank leg raises', reps(10)], ['Side bridges', reps(10)]] },
-    { how: SIDES, ex: [['Quarter squat hold', c10, 'braços à frente'], ['Calf raise hold', c10, 'braços à frente'], ['Side leg raise hold', c10, 'em pé'], ['Front leg raise hold', c10, 'em pé'], ['Single-leg quarter squat hold', c10, 'pode se apoiar em algo']] },
+    { how: SIDES, ex: [['Quarter squat hold', c10, 'arms extended ahead'], ['Calf raise hold', c10, 'arms extended ahead'], ['Side leg raise hold', c10, 'standing'], ['Front leg raise hold', c10, 'standing'], ['Single-leg quarter squat hold', c10, 'you can hold on to something']] },
     { how: SETS, ex: [['Swimmers', reps(10)], ['Roll backs', reps(5)], ['Knee in and twists', reps(10)], ['Sitting twists', reps(10)]] },
-    { how: HOLD, ex: [['Plank hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'um braço estendido à frente'], ['Balance plank hold', c10, 'braço e perna opostos elevados']] },
-    { how: SETS, ex: [['Alternating arm and leg raises', reps(10), 'de quatro'], ['W-extensions', reps(10)], ['Back extensions', reps(10)], ['Knee rolls', reps(10)]] },
+    { how: HOLD, ex: [['Plank hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'one arm extended ahead'], ['Balance plank hold', c10, 'opposite arm and leg raised']] },
+    { how: SETS, ex: [['Alternating arm and leg raises', reps(10), 'on all fours'], ['W-extensions', reps(10)], ['Back extensions', reps(10)], ['Knee rolls', reps(10)]] },
     { how: SETS, ex: [['Up and down planks', reps(6)], ['Plank crunches', reps(6)], ['Side bridges', reps(12)]] },
-    { how: SIDES, ex: [['Knee raise hold', c10], ['Knee hug hold', c10, 'em pé'], ['Arrow hold', c10, 'em uma perna, tronco inclinado à frente'], ['Quad stretch hold', c10, 'em pé, braços abertos']] },
+    { how: SIDES, ex: [['Knee raise hold', c10], ['Knee hug hold', c10, 'standing'], ['Arrow hold', c10, 'standing on one leg, body hinged forward'], ['Quad stretch hold', c10, 'standing, arms out wide']] },
 
     { how: SETS, ex: [['Bridges', reps(12)], ['Knee-to-elbow crunches', reps(12)], ['Side leg raises', reps(12)], ['Windshield wipers', reps(6)]] },
-    { how: HOLD, ex: [['Hollow hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'prancha de antebraço, um braço à frente']] },
-    { how: SEQ60, ex: [['Kneeling hold', m60, 'ereto, mãos nas coxas'], ['Embryo pose', m60], ["Child's pose", m60], ['Cobra stretch', m60], ['Prone rest', m60, 'de bruços, braços sob a testa'], ['Superman hold', m60]] },
+    { how: HOLD, ex: [['Hollow hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'elbow plank, one arm extended ahead']] },
+    { how: SEQ60, ex: [['Kneeling hold', m60, 'upright, hands on thighs'], ['Embryo pose', m60], ["Child's pose", m60], ['Cobra stretch', m60], ['Prone rest', m60, 'face down, arms folded under the forehead'], ['Superman hold', m60]] },
     { how: SETS, ex: [['Plank rotations', reps(12)], ['Side plank hold', c10], ['Plank rolls', reps(12)], ['Seagulls', reps(12)]] },
-    { how: 'Balanço de pernas: 10 reps (5 por perna). Alongamentos: contagem de 10 de cada lado.', ex: [['Side leg swings', reps(10), 'para o lado e cruzando'], ['Front leg swings', reps(10), 'da frente para trás'], ['Hamstring stretch', c10, 'cada lado'], ['Quad stretch', c10, 'cada lado'], ['Side leg raise hold', c10, 'cada lado']] },
+    { how: 'Leg swings: 10 reps (5 per leg). Stretches: 10-count on each side.', ex: [['Side leg swings', reps(10), 'out to the side and across'], ['Front leg swings', reps(10), 'front to back'], ['Hamstring stretch', c10, 'each side'], ['Quad stretch', c10, 'each side'], ['Side leg raise hold', c10, 'each side']] },
 
-    { how: SETS, ex: [['Side leg raises', reps(12), 'em pé'], ['Knee-to-elbows', reps(12), 'em pé'], ['Side bends', reps(12)], ['Hip rotations', reps(12)]] },
-    { how: HOLD, ex: [['Hollow hold', c10], ['Balance plank hold', c10, 'braço e perna opostos elevados'], ['Side plank hold', c10]] },
-    { how: SETS, ex: [['Knee hugs', reps(12), 'de costas no chão'], ['Swimmers', reps(12)], ['Bow pose hold', c10], ['Knee rolls', reps(12)]] },
+    { how: SETS, ex: [['Side leg raises', reps(12), 'standing'], ['Knee-to-elbows', reps(12), 'standing'], ['Side bends', reps(12)], ['Hip rotations', reps(12)]] },
+    { how: HOLD, ex: [['Hollow hold', c10], ['Balance plank hold', c10, 'opposite arm and leg raised'], ['Side plank hold', c10]] },
+    { how: SETS, ex: [['Knee hugs', reps(12), 'lying on the back'], ['Swimmers', reps(12)], ['Bow pose hold', c10], ['Knee rolls', reps(12)]] },
     { how: SETS, ex: [['Plank crunches', reps(6)], ['Elbow plank leg raises', reps(12)], ['Side bridges', reps(12)]] },
-    { how: 'O treino mais curto do programa: 60 s com a perna direita (sentido horário) e 60 s com a esquerda (anti-horário) — 2 min no total.', ex: [['Star taps', '2 × 60 s', 'em uma perna, tocando os pontos de uma estrela imaginária']] },
+    { how: 'The shortest workout in the program: 60 s on the right leg (clockwise) and 60 s on the left (counterclockwise) — 2 min total.', ex: [['Star taps', '2 × 60 s', 'on one leg, tapping the points of an imaginary star']] },
 
-    { how: SETS, ex: [['Bridges', reps(14)], ['Quadruped knee-to-elbows', reps(14), 'de quatro'], ['Leg swings', reps(14), 'de quatro'], ['Alternating arm and leg raises', reps(14), 'de quatro']] },
-    { how: HOLD, ex: [['Side plank hold', c10], ['Side leg raise hold', c10, 'de lado no chão'], ['Hollow hold', c10]] },
-    { how: SEQ60, ex: [['Overhead reach', m60, 'em pé'], ['Clasped overhead reach', m60, 'postura aberta, mãos entrelaçadas'], ['Side lean', m60, '30 s para cada lado'], ['Standing backbend', m60], ['Overhead reach', m60, 'segunda vez, crescendo a cada expiração'], ['Forward hinge', m60, 'costas retas, braços à frente']] },
+    { how: SETS, ex: [['Bridges', reps(14)], ['Quadruped knee-to-elbows', reps(14), 'on all fours'], ['Leg swings', reps(14), 'on all fours'], ['Alternating arm and leg raises', reps(14), 'on all fours']] },
+    { how: HOLD, ex: [['Side plank hold', c10], ['Side leg raise hold', c10, 'lying on the side'], ['Hollow hold', c10]] },
+    { how: SEQ60, ex: [['Overhead reach', m60, 'standing'], ['Clasped overhead reach', m60, 'wide stance, hands clasped overhead'], ['Side lean', m60, '30 s each side'], ['Standing backbend', m60], ['Overhead reach', m60, 'second time, growing taller on every exhale'], ['Forward hinge', m60, 'flat back, arms extended ahead']] },
     { how: SETS, ex: [['Up and down planks', reps(7)], ['Plank rolls', reps(14)], ['Seagulls', reps(14)]] },
-    { how: SIDES, ex: [['Knee raise hold', c10], ['Knee hug hold', c10, 'em pé'], ['Arrow hold', c10, 'em uma perna, tronco inclinado à frente'], ['Quad stretch hold', c10, 'em pé, braços abertos']] },
+    { how: SIDES, ex: [['Knee raise hold', c10], ['Knee hug hold', c10, 'standing'], ['Arrow hold', c10, 'standing on one leg, body hinged forward'], ['Quad stretch hold', c10, 'standing, arms out wide']] },
 
     { how: SETS, ex: [['Reverse angels', reps(14)], ['Roll backs', reps(7)], ['Dead bugs', reps(14)], ['Sitting twists', reps(14)]] },
-    { how: HOLD, ex: [['Plank hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'um braço estendido à frente'], ['Balance plank hold', c10, 'braço e perna opostos elevados']] },
-    { how: SETS, ex: [['Back arches', reps(7), 'de quatro'], ['Alternating arm and leg raises', reps(14), 'de quatro'], ['Back extensions', reps(14)], ['Knee rolls', reps(14)]] },
-    { how: SETS, ex: [['Plank rotations', reps(14)], ['Shoulder taps', reps(14), 'em prancha'], ['Plank leg raises', reps(14)]] },
-    { how: 'Balanço de pernas: 10 reps (5 por perna). Posições: contagem de 10 de cada lado.', ex: [['Side leg swings', reps(10), 'para o lado e cruzando'], ['Front leg swings', reps(10), 'da frente para trás'], ['Knee raise hold', c10, 'punhos para cima'], ['Side leg raise hold', c10, 'em pé'], ['Quad stretch', c10, 'em pé']] },
+    { how: HOLD, ex: [['Plank hold', c10], ['Side plank hold', c10], ['Raised arm plank hold', c10, 'one arm extended ahead'], ['Balance plank hold', c10, 'opposite arm and leg raised']] },
+    { how: SETS, ex: [['Back arches', reps(7), 'on all fours'], ['Alternating arm and leg raises', reps(14), 'on all fours'], ['Back extensions', reps(14)], ['Knee rolls', reps(14)]] },
+    { how: SETS, ex: [['Plank rotations', reps(14)], ['Shoulder taps', reps(14), 'in plank'], ['Plank leg raises', reps(14)]] },
+    { how: 'Leg swings: 10 reps (5 per leg). Holds: 10-count on each side.', ex: [['Side leg swings', reps(10), 'out to the side and across'], ['Front leg swings', reps(10), 'front to back'], ['Knee raise hold', c10, 'fists up'], ['Side leg raise hold', c10, 'standing'], ['Quad stretch', c10, 'standing']] },
   ].map((d, i) => ({ n: i + 1, type: BC_CYCLE[i % 5], ...d }));
 
-  /* ================= Programa 2: Mobility (28 dias) =================
-     Fonte: darebee.com/programs/mobility-program.html
-     4 semanas × 7 dias. Cada dia: quadris, coluna, ombros, pescoço e pulsos,
-     tornozelos e joelhos, corpo todo, fluxo. */
+  /* ================= Program 2: Mobility (28 days) =================
+     Source: darebee.com/programs/mobility-program.html
+     4 weeks × 7 days. Each day: hips, spine, shoulders, neck & wrists,
+     ankles & knees, full body, flow. */
   const MB_TYPES = {
-    quad:   { label: 'Quadris', short: 'Quadril', color: 'var(--m-quad)' },
-    spine:  { label: 'Coluna', short: 'Coluna', color: 'var(--m-spine)' },
-    shoulder: { label: 'Ombros', short: 'Ombros', color: 'var(--m-shoulder)' },
-    neck:   { label: 'Pescoço e pulsos', short: 'Pescoço', color: 'var(--m-neck)' },
-    legs:   { label: 'Tornozelos e joelhos', short: 'Pernas', color: 'var(--m-legs)' },
-    body:   { label: 'Corpo todo', short: 'Corpo', color: 'var(--m-body)' },
-    flow:   { label: 'Fluxo', short: 'Fluxo', color: 'var(--m-flow)' },
+    quad:   { label: 'Hips', short: 'Hips', color: 'var(--m-quad)' },
+    spine:  { label: 'Spine', short: 'Spine', color: 'var(--m-spine)' },
+    shoulder: { label: 'Shoulders', short: 'Shoulder', color: 'var(--m-shoulder)' },
+    neck:   { label: 'Neck & wrists', short: 'Neck', color: 'var(--m-neck)' },
+    legs:   { label: 'Ankles & knees', short: 'Legs', color: 'var(--m-legs)' },
+    body:   { label: 'Full body', short: 'Body', color: 'var(--m-body)' },
+    flow:   { label: 'Flow', short: 'Flow', color: 'var(--m-flow)' },
   };
   const MB_CYCLE = ['quad', 'spine', 'shoulder', 'neck', 'legs', 'body', 'flow'];
   const MB_WEEK = [
-    'Semana 1 · Uma passagem pelo cartão, na ordem, sem descanso entre os exercícios. Os números são totais (20 balanços de perna = 10 por perna). Mova-se devagar, só até onde não dói.',
-    'Semana 2 · Uma passagem, sem descanso. Segure o fim das repetições por uma contagem de 3 antes de voltar.',
-    'Semana 3 · Uma passagem, sem descanso. Cada repetição na amplitude máxima que você tem.',
-    'Semana 4 · Duas passagens: faça o cartão inteiro e repita do começo, fluindo de um movimento para o outro sem parar.',
+    'Week 1 · One pass through the card, in order, with no rest between exercises. Numbers are totals (20 leg swings = 10 per leg). Move slowly and only as far as is pain-free.',
+    'Week 2 · One pass, no rest. Hold the end of each rep for a 3-count before coming back.',
+    'Week 3 · One pass, no rest. Take every rep to the biggest range you have.',
+    'Week 4 · Two passes: do the whole card, then repeat it from the top, flowing from one move to the next without stopping.',
   ];
   const MB_FLOW = {
-    7: 'Semana 1 · Primeiro fluxo: passe de um exercício ao próximo sem parar. A última repetição de um vira a preparação do seguinte. Uma passagem.',
-    14: 'Semana 2 · Fluxo no chão, sem parar. Hoje não há pausas de 3 contagens: o que vale é a continuidade. Uma passagem.',
-    21: 'Semana 3 · Junta os dois fluxos anteriores. Uma passagem sem parar, cada repetição na amplitude máxima.',
+    7: 'Week 1 · First flow: move from one exercise into the next without stopping. The last rep of one becomes the setup for the next. One pass.',
+    14: 'Week 2 · A flow that stays on the floor, no stopping. No 3-count holds today: continuity is what counts. One pass.',
+    21: 'Week 3 · Joins the two earlier flows together. One pass without stopping, every rep at your biggest range.',
   };
   const MB_EX = [
-    [['hip rotations', reps(20)], ['leg swings', reps(20), "metade de cada perna"], ['single hip rotations', reps(20)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['deep squat hold', cnt(20)]],
+    [['hip rotations', reps(20)], ['leg swings', reps(20), "half with each leg"], ['single hip rotations', reps(20)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "half on each side"], ['deep squat hold', cnt(20)]],
     [['torso twists', reps(20)], ['side bends', reps(20)], ['forward bends', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(20)], ['knee rolls', reps(10)]],
-    [['arm circles', reps(20)], ['wide arm circles', reps(20)], ['W-extensions', reps(20), "em pé"], ['elbow clicks', reps(20)], ['elbows-together rotations', reps(20)], ['shoulder rolls', reps(20)]],
+    [['arm circles', reps(20)], ['wide arm circles', reps(20)], ['W-extensions', reps(20), "standing"], ['elbow clicks', reps(20)], ['elbows-together rotations', reps(20)], ['shoulder rolls', reps(20)]],
     [['chin tucks', reps(10)], ['head turns', reps(10)], ['shrugs', reps(10)], ['wrist circles', reps(20)], ['wrist up-and-down stretches', reps(10)], ['wrist resistance presses', reps(10)]],
-    [['ankle circles', reps(20)], ['calf raises', reps(20)], ['knee circles', reps(20)], ['toe rolls', reps(20)], ['reverse lunges', reps(20)], ['quad stretch', cnt(40), "20 por perna"]],
-    [['wide arm circles', reps(10)], ['torso twists', reps(10)], ['single hip rotations', reps(10)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['cat / cow', reps(10)], ['deep squat hold', cnt(20)]],
+    [['ankle circles', reps(20)], ['calf raises', reps(20)], ['knee circles', reps(20)], ['toe rolls', reps(20)], ['reverse lunges', reps(20)], ['quad stretch', cnt(40), "20 per leg"]],
+    [['wide arm circles', reps(10)], ['torso twists', reps(10)], ['single hip rotations', reps(10)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "half on each side"], ['cat / cow', reps(10)], ['deep squat hold', cnt(20)]],
     [['around the world', reps(10)], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['back rotations', reps(10)], ['roll backs', reps(10)], ['half wipers', reps(10)]],
-    [['hip rotations', reps(10)], ['leg swings', reps(10), "metade de cada perna"], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['deep squat hold', cnt(30)], ['hip openers', reps(10)]],
+    [['hip rotations', reps(10)], ['leg swings', reps(10), "half with each leg"], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "half on each side"], ['deep squat hold', cnt(30)], ['hip openers', reps(10)]],
     [['torso twists', reps(10)], ['side bends', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(10)], ['roll backs', reps(10)], ['knee rolls', reps(10)]],
-    [['arm circles', reps(10)], ['W-extensions', reps(10), "em pé"], ['elbows-together rotations', reps(10)], ['overhead arm raises', reps(10)], ['shoulder rolls', reps(10)], ['shoulder taps', reps(10), "em pé"]],
+    [['arm circles', reps(10)], ['W-extensions', reps(10), "standing"], ['elbows-together rotations', reps(10)], ['overhead arm raises', reps(10)], ['shoulder rolls', reps(10)], ['shoulder taps', reps(10), "standing"]],
     [['chin tucks', reps(10)], ['head turns', reps(10)], ['shrugs', reps(10)], ['neck rotations', reps(10)], ['wrist up-and-down stretches', reps(10)], ['wrist up-and-down side stretches', reps(10)], ['wrist resistance presses', reps(10)]],
-    [['ankle circles', reps(10)], ['calf raises', reps(10)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['quad stretch', cnt(40), "20 por perna"]],
+    [['ankle circles', reps(10)], ['calf raises', reps(10)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['quad stretch', cnt(40), "20 per leg"]],
     [['wide arm circles', reps(10)], ['torso twists', reps(10)], ['single hip rotations', reps(10)], ['side-to-side lunges', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(10)], ['deep squat hold', cnt(30)]],
     [['plank into lunge', reps(10)], ['upward-downward dog', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(10)], ['roll backs', reps(10)], ['knee rolls', reps(10)]],
-    [['hip rotations', reps(20)], ['leg swings', reps(20), "metade de cada perna"], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['full bridges', reps(10)], ['sit-to-stands', reps(10)], ['deep squat hold', cnt(30)]],
+    [['hip rotations', reps(20)], ['leg swings', reps(20), "half with each leg"], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['full bridges', reps(10)], ['sit-to-stands', reps(10)], ['deep squat hold', cnt(30)]],
     [['torso twists', reps(20)], ['alt chest expansions', reps(10)], ['bird dog holds', reps(10)], ['back arches', reps(10)], ['back extensions', reps(10)], ['knee hug stretches', reps(10)], ['knee rolls', reps(10)]],
-    [['wide arm circles', reps(20)], ['W-extensions', reps(20), "em pé"], ['elbow clicks', reps(20)], ['elbows-together rotations', reps(20)], ['overhead arm raises', reps(10)], ['shoulder taps', reps(10), "em pé"]],
+    [['wide arm circles', reps(20)], ['W-extensions', reps(20), "standing"], ['elbow clicks', reps(20)], ['elbows-together rotations', reps(20)], ['overhead arm raises', reps(10)], ['shoulder taps', reps(10), "standing"]],
     [['chin tucks', reps(10)], ['head turns', reps(10)], ['shrugs', reps(10)], ['neck rotations', reps(10)], ['wrist circles', reps(10)], ['wrist resistance presses', reps(10)], ['wrist up-and-down side stretches', reps(10)]],
-    [['ankle circles', reps(20)], ['calf raises', reps(20)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['deep squat hold', cnt(20)], ['balance hold', cnt(30), "15 por perna"]],
-    [['arm circles', reps(10)], ['torso twists', reps(10)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['cat / cow', reps(10)], ['full bridges', reps(10)], ['sit-to-stands', reps(10)], ['deep squat hold', cnt(30)]],
+    [['ankle circles', reps(20)], ['calf raises', reps(20)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['deep squat hold', cnt(20)], ['balance hold', cnt(30), "15 per leg"]],
+    [['arm circles', reps(10)], ['torso twists', reps(10)], ['side-to-side lunges', reps(10)], ['deep lunge rotations', reps(10), "half on each side"], ['cat / cow', reps(10)], ['full bridges', reps(10)], ['sit-to-stands', reps(10)], ['deep squat hold', cnt(30)]],
     [['around the world', reps(10)], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['plank into lunge', reps(10)], ['upward-downward dog', reps(10)], ['roll backs', reps(10)], ['half wipers', reps(10)]],
-    [['hip rotations', reps(10)], ['leg swings', reps(10), "metade de cada perna"], ['side-to-side lunges', reps(10)], ['deep squat hold', cnt(20)], ['hip openers', reps(10)], ['half wipers', reps(10)]],
+    [['hip rotations', reps(10)], ['leg swings', reps(10), "half with each leg"], ['side-to-side lunges', reps(10)], ['deep squat hold', cnt(20)], ['hip openers', reps(10)], ['half wipers', reps(10)]],
     [['torso twists', reps(10)], ['side bends', reps(10)], ['cat / cow', reps(10)], ['back rotations', reps(10)], ['roll backs', reps(10)], ['knee rolls', reps(10)]],
-    [['wide arm circles', reps(10)], ['W-extensions', reps(10), "em pé"], ['elbows-together rotations', reps(10)], ['overhead arm raises', reps(10)], ['shoulder rolls', reps(10)], ['elbow clicks', reps(10)]],
+    [['wide arm circles', reps(10)], ['W-extensions', reps(10), "standing"], ['elbows-together rotations', reps(10)], ['overhead arm raises', reps(10)], ['shoulder rolls', reps(10)], ['elbow clicks', reps(10)]],
     [['chin tucks', reps(10)], ['head turns', reps(10)], ['shrugs', reps(10)], ['neck rotations', reps(10)], ['wrist circles', reps(10)], ['wrist up-and-down stretches', reps(10)], ['wrist resistance presses', reps(10)]],
-    [['ankle circles', reps(10)], ['calf raises', reps(10)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['balance hold', cnt(20), "10 por perna"]],
-    [['wide arm circles', reps(10)], ['torso twists', reps(10)], ['single hip rotations', reps(10)], ['deep lunge rotations', reps(10), "metade de cada lado"], ['plank into lunge', reps(10)], ['upward-downward dog', reps(10)], ['cat / cow', reps(10)], ['deep squat hold', cnt(20)]],
+    [['ankle circles', reps(10)], ['calf raises', reps(10)], ['toe rolls', reps(10)], ['reverse lunges', reps(10)], ['squats', reps(10)], ['balance hold', cnt(20), "10 per leg"]],
+    [['wide arm circles', reps(10)], ['torso twists', reps(10)], ['single hip rotations', reps(10)], ['deep lunge rotations', reps(10), "half on each side"], ['plank into lunge', reps(10)], ['upward-downward dog', reps(10)], ['cat / cow', reps(10)], ['deep squat hold', cnt(20)]],
     [['around the world', reps(10)], ['side-to-side lunges', reps(10)], ['hip openers', reps(10)], ['plank into lunge', reps(10)], ['cat / cow', reps(10)], ['full bridges', reps(10)], ['sit-to-stands', reps(10)], ['deep squat hold', cnt(20)]]
   ];
   const MB_DAYS = MB_EX.map((ex, i) => {
@@ -304,15 +306,15 @@
     return { n, type: MB_CYCLE[i % 7], how: MB_FLOW[n] || MB_WEEK[Math.floor(i / 7)], ex };
   });
 
-  /* ---------- Registro de programas ---------- */
+  /* ---------- Program registry ---------- */
   const PROGRAMS = {
     backcore: {
       id: 'backcore', tab: 'Back and Core', title: 'Back and Core', total: 30, cols: 5,
       page: 'back-and-core.html', imgDir: 'back-and-core', types: BC_TYPES, cycle: BC_CYCLE, days: BC_DAYS,
-      key: 'back-and-core-tracker:v1', // chave original, mantida para não perder progresso já salvo
+      key: 'back-and-core-tracker:v1', // original key, kept so existing saved progress is not lost
     },
     mobility: {
-      id: 'mobility', tab: 'Mobilidade', title: 'Mobilidade', total: 28, cols: 7,
+      id: 'mobility', tab: 'Mobility', title: 'Mobility', total: 28, cols: 7,
       page: 'mobility-program.html', imgDir: 'mobility', types: MB_TYPES, cycle: MB_CYCLE, days: MB_DAYS,
       key: 'workout-tracker:mobility:v1',
     },
@@ -322,7 +324,7 @@
   const pageUrl = p => `https://darebee.com/programs/${p.page}`;
   const dayUrl = (p, n) => `${pageUrl(p)}?showall=&start=${n}`;
 
-  /* ---------- Estado (localStorage, um por programa) ---------- */
+  /* ---------- State (localStorage, one per program) ---------- */
   const blank = () => ({ completed: {}, notes: {}, runs: [] });
   const states = {};
   let storageOk = true;
@@ -352,7 +354,7 @@
   function streak() {
     const dates = new Set(Object.values(S().completed));
     const d = new Date();
-    if (!dates.has(iso(d))) d.setDate(d.getDate() - 1); // hoje ainda pode ser feito
+    if (!dates.has(iso(d))) d.setDate(d.getDate() - 1); // today can still be done
     let s = 0;
     while (dates.has(iso(d))) { s++; d.setDate(d.getDate() - 1); }
     return s;
@@ -373,17 +375,18 @@
     }).join('');
 
     $('title').textContent = p.title;
-    $('sub').innerHTML = `Challenge de ${total} dias · <a href="${pageUrl(p)}" target="_blank" rel="noopener">Darebee</a>`;
+    $('sub').innerHTML = `${total}-day challenge · <a href="${pageUrl(p)}" target="_blank" rel="noopener">Darebee</a>`;
 
     $('ring').style.setProperty('--p', (done / total) * 100);
-    $('ringTxt').innerHTML = `${done}/${total}<small>dias</small>`;
+    $('ringTxt').innerHTML = `${done}/${total}<small>days</small>`;
     $('sDone').textContent = done;
+    $('sDoneLbl').textContent = done === 1 ? 'day done' : 'days done';
     $('sLeft').textContent = total - done;
     $('sStreak').textContent = streak();
 
     $('nextCard').innerHTML = nd
-      ? `<div><div class="label">Próximo treino</div><div class="title">Dia ${nd.n} · ${p.types[nd.type].label}</div></div><button class="btn" data-open="${nd.n}">Abrir</button>`
-      : `<div><div class="label">Challenge completo 🎉</div><div class="title">Os ${total} dias foram feitos!</div></div><button class="btn" id="restartBtn">Nova passagem</button>`;
+      ? `<div><div class="label">Next workout</div><div class="title">Day ${nd.n} · ${p.types[nd.type].label}</div></div><button class="btn" data-open="${nd.n}">Open</button>`
+      : `<div><div class="label">Challenge complete 🎉</div><div class="title">All ${total} days done!</div></div><button class="btn" id="restartBtn">New run</button>`;
     const rb = $('restartBtn'); if (rb) rb.onclick = restart;
 
     $('legend').innerHTML = p.cycle.map(k => `<span><i style="background:${p.types[k].color}"></i>${p.types[k].label}</span>`).join('');
@@ -391,15 +394,15 @@
     const grid = $('grid');
     grid.style.setProperty('--cols', p.cols);
     grid.classList.toggle('dense', p.cols > 5);
-    grid.setAttribute('aria-label', `Dias do challenge ${p.title}`);
+    grid.setAttribute('aria-label', `${p.title} challenge days`);
     grid.innerHTML = p.days.map(d => {
       const isDone = !!st.completed[d.n];
       const cls = ['day', isDone ? 'done' : '', (nd && nd.n === d.n) ? 'next-up' : ''].join(' ');
-      return `<button class="${cls}" style="--tc:${p.types[d.type].color}" data-open="${d.n}" aria-label="Dia ${d.n}, ${p.types[d.type].label}${isDone ? ', completo em ' + fmt(st.completed[d.n]) : ''}"><span class="n">${d.n}</span><span class="t">${p.types[d.type].short}</span></button>`;
+      return `<button class="${cls}" style="--tc:${p.types[d.type].color}" data-open="${d.n}" aria-label="Day ${d.n}, ${p.types[d.type].label}${isDone ? ', completed on ' + fmt(st.completed[d.n]) : ''}"><span class="n">${d.n}</span><span class="t">${p.types[d.type].short}</span></button>`;
     }).join('');
 
     $('runs').textContent = st.runs.length
-      ? `Passagens anteriores concluídas: ${st.runs.length} (${st.runs.map(r => fmt(r.finished)).join(', ')})`
+      ? `Previous completed runs: ${st.runs.length} (${st.runs.map(r => fmt(r.finished)).join(', ')})`
       : '';
   }
 
@@ -419,25 +422,25 @@
     $('sheet').style.setProperty('--tc', p.types[d.type].color);
     $('sheet').innerHTML = `
       <div class="sheet-head">
-        <div><span class="tag">${p.types[d.type].label} · ${esc(p.title)}</span><h2 id="dlgTitle">Dia ${d.n}</h2></div>
-        <button class="icon-btn" id="closeBtn" aria-label="Fechar">✕</button>
+        <div><span class="tag">${p.types[d.type].label} · ${esc(p.title)}</span><h2 id="dlgTitle">Day ${d.n}</h2></div>
+        <button class="icon-btn" id="closeBtn" aria-label="Close">✕</button>
       </div>
-      <button class="card-img" id="cardBtn" aria-label="Ampliar o cartão do Dia ${d.n}">
-        <img src="${imgUrl(p, n)}" alt="Cartão do treino do Dia ${d.n} (Darebee)" decoding="async" referrerpolicy="no-referrer"><span class="hint">Toque para ampliar</span>
+      <button class="card-img" id="cardBtn" aria-label="Enlarge the Day ${d.n} card">
+        <img src="${imgUrl(p, n)}" alt="Day ${d.n} workout card (Darebee)" decoding="async" referrerpolicy="no-referrer"><span class="hint">Tap to enlarge</span>
       </button>
       <p class="how">${esc(d.how)}</p>
-      <details class="list"><summary>Lista de exercícios</summary>
+      <details class="list"><summary>Exercise list</summary>
       <ul class="ex">${d.ex.map(([name, q, extra]) =>
         `<li><span class="name">${esc(name)}${extra ? `<small>${esc(extra)}</small>` : ''}</span><span class="q">${esc(q)}</span></li>`).join('')}</ul></details>
-      <label class="note" for="noteBox">Anotações (só você vê)</label>
-      <textarea id="noteBox" placeholder="Como foi? Dor, carga, ajustes…">${esc(st.notes[n] || '')}</textarea>
-      ${doneOn ? `<div class="doneinfo">✓ Completo em ${fmt(doneOn)}</div>` : ''}
+      <label class="note" for="noteBox">Notes (only you see these)</label>
+      <textarea id="noteBox" placeholder="How did it go? Pain, load, tweaks…">${esc(st.notes[n] || '')}</textarea>
+      ${doneOn ? `<div class="doneinfo">✓ Completed on ${fmt(doneOn)}</div>` : ''}
       <div class="actions">
         ${doneOn
-          ? `<button class="btn secondary" id="toggleBtn">Desmarcar dia</button>`
-          : `<button class="btn" id="toggleBtn">Marcar como completo</button>`}
+          ? `<button class="btn secondary" id="toggleBtn">Unmark day</button>`
+          : `<button class="btn" id="toggleBtn">Mark as complete</button>`}
       </div>
-      <a class="link" href="${dayUrl(p, n)}" target="_blank" rel="noopener">Ver vídeos e cartões deste dia no Darebee ↗</a>`;
+      <a class="link" href="${dayUrl(p, n)}" target="_blank" rel="noopener">See this day's videos and cards on Darebee ↗</a>`;
     const dlg = $('dlg');
     const noteBox = $('noteBox');
     const saveNote = () => {
@@ -451,32 +454,32 @@
     const img = cardBtn.querySelector('img');
     img.onerror = () => {
       cardBtn.classList.add('err'); cardBtn.disabled = true;
-      cardBtn.innerHTML = 'Não foi possível carregar a imagem (sem internet?). Use a lista de exercícios abaixo ou abra o link do Darebee.';
+      cardBtn.innerHTML = 'Could not load the image (offline?). Use the exercise list below or open the Darebee link.';
       cardBtn.closest('.sheet').querySelector('details.list').open = true;
     };
     cardBtn.onclick = () => { $('lbImg').src = imgUrl(p, n); $('lbImg').alt = img.alt; $('lb').showModal(); $('lb').scrollTop = 0; };
     $('toggleBtn').onclick = () => {
       saveNote();
-      if (st.completed[n]) { delete st.completed[n]; toast(`Dia ${n} desmarcado`); }
-      else { st.completed[n] = today(); toast(`Dia ${n} completo! 💪`); }
+      if (st.completed[n]) { delete st.completed[n]; toast(`Day ${n} unmarked`); }
+      else { st.completed[n] = today(); toast(`Day ${n} complete! 💪`); }
       save(id); render(); dlg.close();
-      if (doneOf(id) === p.total) toast('Challenge completo! 🎉');
+      if (doneOf(id) === p.total) toast('Challenge complete! 🎉');
     };
     if (!dlg.open) dlg.showModal();
   }
 
   function restart() {
     const p = P(), st = S();
-    if (!confirm(`Começar uma nova passagem de ${p.title}? Os dias atuais serão limpos, e esta passagem fica registrada no histórico (se estiver completa).`)) return;
+    if (!confirm(`Start a new run of ${p.title}? The current days will be cleared, and this run is saved to the history (if it was complete).`)) return;
     if (doneOf(cur) === p.total) {
       const dates = Object.values(st.completed).sort();
       st.runs.push({ started: dates[0], finished: dates[dates.length - 1] });
     }
     st.completed = {}; st.notes = {};
-    save(cur); render(); toast('Nova passagem iniciada');
+    save(cur); render(); toast('New run started');
   }
 
-  /* ---------- Eventos ---------- */
+  /* ---------- Events ---------- */
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-tab]');
     if (t) return switchTo(t.dataset.tab);
@@ -489,7 +492,7 @@
   $('lb').addEventListener('close', () => { $('lbImg').removeAttribute('src'); });
   $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
   $('resetBtn').onclick = () => {
-    if (doneOf(cur) === 0 && !Object.keys(S().notes).length) return toast('Nada para reiniciar');
+    if (doneOf(cur) === 0 && !Object.keys(S().notes).length) return toast('Nothing to reset');
     restart();
   };
 
@@ -507,19 +510,19 @@
     if (!f) return;
     try {
       const data = JSON.parse(await f.text());
-      let incoming; // { id: estado }
+      let incoming; // { id: state }
       if (data && data.programs && typeof data.programs === 'object') {
         incoming = {};
         IDS.forEach(id => { if (data.programs[id]) incoming[id] = norm(data.programs[id]); });
       } else if (data && typeof data.completed === 'object') {
-        incoming = { backcore: norm(data) }; // backup antigo (v1): só Back and Core
+        incoming = { backcore: norm(data) }; // old (v1) backup: Back and Core only
       }
       if (!incoming || !Object.keys(incoming).length) throw new Error('formato');
-      const names = Object.keys(incoming).map(id => PROGRAMS[id].title).join(' e ');
-      if (!confirm(`Importar este backup substitui o progresso atual de: ${names}. Continuar?`)) return;
+      const names = Object.keys(incoming).map(id => PROGRAMS[id].title).join(' and ');
+      if (!confirm(`Importing this backup replaces the current progress for: ${names}. Continue?`)) return;
       Object.keys(incoming).forEach(id => { states[id] = incoming[id]; save(id); });
-      render(); toast('Backup importado');
-    } catch (err) { toast('Arquivo de backup inválido'); }
+      render(); toast('Backup imported');
+    } catch (err) { toast('Invalid backup file'); }
   };
 
   const themeBtn = $('themeBtn');
@@ -532,7 +535,7 @@
   };
 
   render();
-  if (!storageOk) toast('Armazenamento do navegador indisponível — o progresso não será salvo');
+  if (!storageOk) toast('Browser storage is unavailable — progress will not be saved');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>

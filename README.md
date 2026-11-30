@@ -1,14 +1,14 @@
 # workout
 
-Controle pessoal dos dias completos de dois programas da [Darebee](https://darebee.com):
+Personal tracker for the completed days of two [Darebee](https://darebee.com) programs:
 
-- [Back and Core](https://darebee.com/programs/back-and-core.html) — 30 dias
-- [Mobility](https://darebee.com/programs/mobility-program.html) — 28 dias
+- [Back and Core](https://darebee.com/programs/back-and-core.html) — 30 days
+- [Mobility](https://darebee.com/programs/mobility-program.html) — 28 days
 
-HTML/CSS/JS puro, sem build. Cada programa tem progresso e anotações próprios, salvos no `localStorage`
-do navegador; use **Exportar backup** para guardar uma cópia (um único arquivo com os dois programas).
-Funciona offline (menos as imagens do Darebee) e pode ser instalado na tela inicial do celular quando servido por HTTPS (GitHub Pages).
+Plain HTML/CSS/JS, no build step. Each program keeps its own progress and notes in the browser's `localStorage`;
+use **Export backup** to keep a copy (a single file holding both programs).
+Works offline (except the Darebee card images) and can be installed on a phone's home screen when served over HTTPS (GitHub Pages).
 
-Links diretos: `#backcore` e `#mobility`.
+Direct links: `#backcore` and `#mobility`.
 
-Testar localmente: `python3 -I -m http.server` nesta pasta e abrir `http://localhost:8000`.
+Run locally: `python3 -I -m http.server` in this folder, then open `http://localhost:8000`.
