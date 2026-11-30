@@ -108,6 +108,31 @@
   details.list { margin: 12px 0 14px; }
   details.list summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
   details.list ul.ex { margin: 6px 0 0; }
+  ul.ex li { align-items: center; }
+  .mini { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: .85rem; display: grid; place-items: center; padding: 0; }
+  .mini:focus-visible, .btn:disabled { outline-offset: 2px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .guided { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 8px; }
+  .guided small { font-weight: 500; opacity: .85; font-size: .75rem; }
+  dialog.player { width: min(460px, calc(100vw - 24px)); }
+  .pl { padding: 14px 18px 20px; }
+  .pl-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); font-size: .85rem; }
+  .pl-top .icon-btn { display: inline-grid; margin-left: 6px; }
+  .pl-main { --pc: var(--accent); text-align: center; padding: 16px 0 6px; }
+  .pl-main.rest { --pc: var(--today); }
+  .pl-kind { text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; color: var(--muted); min-height: 1.1em; }
+  .pl-title { font-size: 1.6rem; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+  .pl-note { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+  .pl-ctx { font-weight: 600; font-size: .95rem; margin-top: 4px; }
+  .pl-ring { --p: 0; width: 200px; height: 200px; border-radius: 50%; margin: 18px auto 6px; display: grid; place-items: center;
+    background: conic-gradient(var(--pc) calc(var(--p) * 1%), var(--surface-2) 0); }
+  .pl-ring > div { width: 168px; height: 168px; border-radius: 50%; background: var(--surface); display: grid; place-content: center; }
+  .pl-ring span { font-size: 4.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .pl-ring small { color: var(--muted); }
+  .pl-reps { font-size: 2.6rem; font-weight: 800; margin: 26px 0 16px; }
+  .pl-next { color: var(--muted); font-size: .9rem; text-align: center; min-height: 2.6em; margin-top: 6px; }
+  .pl-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .pl-actions .btn { flex: 1; }
   dialog.lightbox { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; background: #111; overflow: auto; }
   dialog.lightbox img { display: block; width: 100%; max-width: 900px; margin: 0 auto; touch-action: pinch-zoom pan-x pan-y; }
   .lb-close { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 2; background: rgba(0,0,0,.7); color: #fff; border-color: rgba(255,255,255,.3); }
@@ -118,9 +143,6 @@
   ul.ex li:nth-child(even) { background: var(--surface-2); }
   ul.ex .q { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   ul.ex .name small { color: var(--muted); display: block; font-size: .78rem; }
-  label.note { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
-  textarea { width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
-    background: var(--bg); color: var(--text); font: inherit; }
   .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   .actions .btn { flex: 1 1 140px; }
   .doneinfo { color: var(--accent); font-weight: 600; font-size: .9rem; margin-top: 10px; }
@@ -169,6 +191,15 @@
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="sheet" id="sheet"></div>
+</dialog>
+<dialog id="player" class="player" aria-label="Workout timer">
+  <div class="pl">
+    <div class="pl-top">
+      <span id="plProgress"></span>
+      <span><button class="icon-btn" id="plSound" aria-label="Sound on/off" title="Sound on/off">🔔</button><button class="icon-btn" id="plClose" aria-label="Close timer">✕</button></span>
+    </div>
+    <div id="plBody"></div>
+  </div>
 </dialog>
 <dialog id="lb" class="lightbox" aria-label="Enlarged workout card">
   <button class="icon-btn lb-close" id="lbClose" aria-label="Close">✕</button>
@@ -244,7 +275,15 @@
     { how: SETS, ex: [['Back arches', reps(7), 'on all fours'], ['Alternating arm and leg raises', reps(14), 'on all fours'], ['Back extensions', reps(14)], ['Knee rolls', reps(14)]] },
     { how: SETS, ex: [['Plank rotations', reps(14)], ['Shoulder taps', reps(14), 'in plank'], ['Plank leg raises', reps(14)]] },
     { how: 'Leg swings: 10 reps (5 per leg). Holds: 10-count on each side.', ex: [['Side leg swings', reps(10), 'out to the side and across'], ['Front leg swings', reps(10), 'front to back'], ['Knee raise hold', c10, 'fists up'], ['Side leg raise hold', c10, 'standing'], ['Quad stretch', c10, 'standing']] },
-  ].map((d, i) => ({ n: i + 1, type: BC_CYCLE[i % 5], ...d }));
+  ].map((d, i) => {
+    const straight = d.how === SETS || d.how === HOLD; // 4 sets with 30 s rest after each set
+    return {
+      n: i + 1, type: BC_CYCLE[i % 5], ...d,
+      sets: straight ? 4 : 1, rest: straight ? 30 : 0,
+      passes: d.how === SIDES ? 2 : 1, passName: 'Side',   // "repeat the sequence on the other side"
+      bothSides: d.how.startsWith('Leg swings'),          // holds are done on each side
+    };
+  });
 
   /* ================= Program 2: Mobility (28 days) =================
      Source: darebee.com/programs/mobility-program.html
@@ -303,7 +342,8 @@
   ];
   const MB_DAYS = MB_EX.map((ex, i) => {
     const n = i + 1;
-    return { n, type: MB_CYCLE[i % 7], how: MB_FLOW[n] || MB_WEEK[Math.floor(i / 7)], ex };
+    return { n, type: MB_CYCLE[i % 7], how: MB_FLOW[n] || MB_WEEK[Math.floor(i / 7)], ex,
+             sets: 1, rest: 0, passes: n >= 22 ? 2 : 1, passName: 'Pass', bothSides: false };
   });
 
   /* ---------- Program registry ---------- */
@@ -325,12 +365,11 @@
   const dayUrl = (p, n) => `${pageUrl(p)}?showall=&start=${n}`;
 
   /* ---------- State (localStorage, one per program) ---------- */
-  const blank = () => ({ completed: {}, notes: {}, runs: [] });
+  const blank = () => ({ completed: {}, runs: [] });
   const states = {};
   let storageOk = true;
   const norm = o => Object.assign(blank(), {
     completed: (o && typeof o.completed === 'object' && o.completed) || {},
-    notes: (o && typeof o.notes === 'object' && o.notes) || {},
     runs: (o && Array.isArray(o.runs) && o.runs) || [],
   });
   function load(id) {
@@ -415,10 +454,190 @@
     window.scrollTo({ top: 0 });
   }
 
+
+  /* ---------- Marking a day ---------- */
+  function setDone(id, n, on) {
+    const st = states[id], p = PROGRAMS[id];
+    if (on) { st.completed[n] = today(); toast(`Day ${n} complete! 💪`); }
+    else { delete st.completed[n]; toast(`Day ${n} unmarked`); }
+    save(id); render();
+    if (on && doneOf(id) === p.total) toast('Challenge complete! 🎉');
+  }
+
+  /* ---------- Guided timer: steps, sound, player ---------- */
+  // What kind of step is this exercise? A hold is a countdown (1 count = 1 s); reps are done by hand.
+  function timing(ex, day) {
+    const qty = ex[1], extra = ex[2] || '';
+    let m;
+    if ((m = qty.match(/^(\d+)-count$/))) {
+      let secs = +m[1], sides = 1;
+      const per = extra.match(/^(\d+) per leg$/);
+      if (per) { secs = +per[1]; sides = 2; }
+      else if (/each side/.test(extra) || day.bothSides) sides = 2;
+      return { kind: 'hold', secs, sides };
+    }
+    if (qty === '2 × 60 s') return { kind: 'hold', secs: 60, sides: 2, labels: ['Right leg · clockwise', 'Left leg · counterclockwise'] };
+    if ((m = qty.match(/^(\d+) s$/))) {
+      const half = extra.match(/^(\d+) s each side$/);
+      return half ? { kind: 'hold', secs: +half[1], sides: 2 } : { kind: 'hold', secs: +m[1], sides: 1 };
+    }
+    return { kind: 'reps', reps: +((qty.match(/^(\d+) reps$/) || [])[1] || 0) };
+  }
+
+  // Flat list of steps for a day (or for one exercise when `only` is an index).
+  function buildSteps(day, only) {
+    const steps = [];
+    const list = day.ex.map((ex, i) => [ex, i]).filter(([, i]) => only == null || i === only);
+    const passes = only == null ? (day.passes || 1) : 1;
+    const sets = day.sets || 1, rest = day.rest || 0;
+    for (let ps = 1; ps <= passes; ps++) {
+      for (const [ex] of list) {
+        const t = timing(ex, day);
+        for (let s = 1; s <= sets; s++) {
+          const sides = t.kind === 'hold' ? t.sides : 1;
+          for (let sd = 1; sd <= sides; sd++) {
+            const ctx = [];
+            if (passes > 1) ctx.push(`${day.passName || 'Pass'} ${ps}/${passes}`);
+            if (sets > 1) ctx.push(`Set ${s}/${sets}`);
+            if (sides > 1) ctx.push(t.labels ? t.labels[sd - 1] : `Side ${sd}/${sides}`);
+            steps.push({ type: 'work', name: ex[0], note: ex[2] || '', secs: t.kind === 'hold' ? t.secs : 0, reps: t.reps || 0, ctx: ctx.join(' · ') });
+          }
+          if (rest) steps.push({ type: 'rest', name: 'Rest', note: '', secs: rest, reps: 0, ctx: '' });
+        }
+      }
+    }
+    if (steps.length && steps[steps.length - 1].type === 'rest') steps.pop();
+    return steps;
+  }
+
+  // Sound (Web Audio, no files). The context is created/resumed on a tap, which browsers require.
+  let actx = null, soundOn = true;
+  try { soundOn = localStorage.getItem('workout-tracker:sound') !== 'off'; } catch (e) {}
+  function ensureAudio() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) { actx = null; }
+  }
+  function tone(freq, at, dur, vol) {
+    if (!actx) return;
+    const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + at;
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function chime(kind) {
+    if (soundOn) {
+      ensureAudio();
+      if (kind === 'work') { tone(880, 0, .18, .35); tone(880, .25, .18, .35); }                                   // hold finished
+      else if (kind === 'rest') { tone(660, 0, .15, .35); tone(880, .2, .15, .35); tone(1175, .4, .35, .35); }       // rest over: go
+      else { tone(660, 0, .15, .35); tone(880, .2, .15, .35); tone(1175, .4, .15, .35); tone(1568, .6, .5, .35); }   // all done
+    }
+    try { navigator.vibrate && navigator.vibrate(kind === 'done' ? [200, 100, 200, 100, 400] : [200]); } catch (e) {}
+  }
+
+  // Player: timestamps (not tick counting) so the time stays right if the page is throttled.
+  const pl = { steps: [], i: 0, endAt: 0, left: 0, running: false, tick: null, full: false, id: null, n: 0, done: false };
+  let wake = null;
+  const lockScreen = async () => { try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {} };
+  const unlockScreen = () => { try { wake && wake.release(); } catch (e) {} wake = null; };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && $('player').open) lockScreen(); });
+
+  function stopTick() { clearInterval(pl.tick); pl.tick = null; pl.running = false; }
+  function runClock() { pl.running = true; pl.tick = setInterval(onTick, 200); }
+  function startPlayer(steps, full, id, n) {
+    if (!steps.length) return;
+    ensureAudio();
+    Object.assign(pl, { steps, i: 0, full, id, n, done: false });
+    if (!$('player').open) $('player').showModal();
+    lockScreen();
+    beginStep();
+  }
+  function beginStep() {
+    stopTick();
+    const st = pl.steps[pl.i];
+    if (st.secs) { pl.left = st.secs * 1000; pl.endAt = Date.now() + pl.left; runClock(); }
+    renderPlayer();
+  }
+  function onTick() {
+    if (!pl.running) return;
+    const rem = pl.endAt - Date.now();
+    if (rem <= 0) advance(true); else paintClock(rem);
+  }
+  function advance(withSound) {
+    const last = pl.i >= pl.steps.length - 1;
+    if (withSound) chime(last ? 'done' : pl.steps[pl.i].type);
+    stopTick();
+    if (last) { pl.done = true; unlockScreen(); renderPlayer(); }
+    else { pl.i++; beginStep(); }
+  }
+  function togglePause() {
+    if (pl.done || !pl.steps[pl.i].secs) return;
+    if (pl.running) { pl.left = pl.endAt - Date.now(); stopTick(); }
+    else { pl.endAt = Date.now() + pl.left; runClock(); }
+    renderPlayer();
+  }
+  const secsLeft = ms => Math.max(0, Math.ceil(ms / 1000));
+  function paintClock(rem) {
+    const st = pl.steps[pl.i], num = $('plNum'), ring = $('plRing');
+    if (num) num.textContent = secsLeft(rem);
+    if (ring) ring.style.setProperty('--p', 100 * (1 - rem / (st.secs * 1000)));
+  }
+  function renderPlayer() {
+    const body = $('plBody'), total = pl.steps.length;
+    $('plSound').textContent = soundOn ? '🔔' : '🔕';
+    $('plProgress').textContent = pl.done ? 'Finished' : `Step ${pl.i + 1} of ${total}`;
+    if (pl.done) {
+      const already = states[pl.id].completed[pl.n];
+      body.innerHTML = `
+        <div class="pl-main"><div class="pl-title">All done 🎉</div><div class="pl-note">${total} step${total === 1 ? '' : 's'} finished</div></div>
+        <div class="pl-actions">${pl.full && !already ? '<button class="btn" id="plComplete">Mark day complete</button>' : ''}<button class="btn secondary" id="plClose2">Close</button></div>`;
+      $('plClose2').onclick = () => $('player').close();
+      const pc = $('plComplete');
+      if (pc) pc.onclick = () => { setDone(pl.id, pl.n, true); $('player').close(); $('dlg').close(); };
+      return;
+    }
+    const st = pl.steps[pl.i], nx = pl.steps[pl.i + 1], timed = st.secs > 0;
+    const nextTxt = nx ? `Next: ${esc(nx.name)}${nx.ctx ? ' · ' + esc(nx.ctx) : ''}${nx.secs ? ` (${nx.secs} s)` : nx.reps ? ` (${nx.reps} reps)` : ''}` : 'Last step';
+    body.innerHTML = `
+      <div class="pl-main ${st.type}">
+        <div class="pl-kind">${st.type === 'rest' ? '' : timed ? 'Hold' : 'Reps'}</div>
+        <div class="pl-title" aria-live="polite">${esc(st.name)}</div>
+        ${st.note ? `<div class="pl-note">${esc(st.note)}</div>` : ''}
+        ${st.ctx ? `<div class="pl-ctx">${esc(st.ctx)}</div>` : ''}
+        ${timed
+          ? `<div class="pl-ring" id="plRing"><div><span id="plNum">${secsLeft(pl.running ? pl.endAt - Date.now() : pl.left)}</span><small>sec</small></div></div>`
+          : `<div class="pl-reps">${st.reps ? st.reps + ' reps' : 'Do the exercise'}</div>`}
+      </div>
+      <div class="pl-next">${nextTxt}</div>
+      <div class="pl-actions">
+        <button class="btn secondary" id="plPrev"${pl.i === 0 ? ' disabled' : ''}>Back</button>
+        ${timed ? `<button class="btn" id="plPause">${pl.running ? 'Pause' : 'Resume'}</button>` : `<button class="btn" id="plOk">Done</button>`}
+        <button class="btn secondary" id="plSkip">Skip</button>
+      </div>`;
+    if (timed) paintClock(pl.running ? pl.endAt - Date.now() : pl.left);
+    $('plPrev').onclick = () => { if (pl.i > 0) { pl.i--; beginStep(); } };
+    $('plSkip').onclick = () => advance(false);
+    if (timed) $('plPause').onclick = togglePause;
+    else $('plOk').onclick = () => advance(pl.i >= pl.steps.length - 1);
+  }
+  $('plClose').onclick = () => $('player').close();
+  $('player').addEventListener('close', () => { stopTick(); unlockScreen(); });
+  $('plSound').onclick = () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('workout-tracker:sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    if (soundOn) { ensureAudio(); tone(880, 0, .12, .3); }
+    $('plSound').textContent = soundOn ? '🔔' : '🔕';
+  };
+
   function openDay(n) {
     const p = P(), st = S(), id = cur;
     const d = p.days[n - 1];
     const doneOn = st.completed[n];
+    const full = buildSteps(d);
     $('sheet').style.setProperty('--tc', p.types[d.type].color);
     $('sheet').innerHTML = `
       <div class="sheet-head">
@@ -429,11 +648,13 @@
         <img src="${imgUrl(p, n)}" alt="Day ${d.n} workout card (Darebee)" decoding="async" referrerpolicy="no-referrer"><span class="hint">Tap to enlarge</span>
       </button>
       <p class="how">${esc(d.how)}</p>
-      <details class="list"><summary>Exercise list</summary>
-      <ul class="ex">${d.ex.map(([name, q, extra]) =>
-        `<li><span class="name">${esc(name)}${extra ? `<small>${esc(extra)}</small>` : ''}</span><span class="q">${esc(q)}</span></li>`).join('')}</ul></details>
-      <label class="note" for="noteBox">Notes (only you see these)</label>
-      <textarea id="noteBox" placeholder="How did it go? Pain, load, tweaks…">${esc(st.notes[n] || '')}</textarea>
+      ${full.some(s => s.secs) ? `<button class="btn guided" id="guidedBtn">▶ Start guided workout<small>${full.length} steps · beeps when each countdown ends</small></button>` : ''}
+      <details class="list" open><summary>Exercise list</summary>
+      <ul class="ex">${d.ex.map((ex, i) => {
+        const [name, q, extra] = ex;
+        const run = timing(ex, d).kind === 'hold' || d.sets > 1;
+        return `<li><span class="name">${esc(name)}${extra ? `<small>${esc(extra)}</small>` : ''}</span><span class="q">${esc(q)}</span>${run ? `<button class="mini" data-run="${i}" aria-label="Start timer: ${esc(name)}" title="Start timer">▶</button>` : ''}</li>`;
+      }).join('')}</ul></details>
       ${doneOn ? `<div class="doneinfo">✓ Completed on ${fmt(doneOn)}</div>` : ''}
       <div class="actions">
         ${doneOn
@@ -442,14 +663,10 @@
       </div>
       <a class="link" href="${dayUrl(p, n)}" target="_blank" rel="noopener">See this day's videos and cards on Darebee ↗</a>`;
     const dlg = $('dlg');
-    const noteBox = $('noteBox');
-    const saveNote = () => {
-      const v = noteBox.value.trim();
-      if (v) st.notes[n] = v; else delete st.notes[n];
-      save(id);
-    };
-    noteBox.addEventListener('input', saveNote);
     $('closeBtn').onclick = () => dlg.close();
+    const gb = $('guidedBtn');
+    if (gb) gb.onclick = () => startPlayer(full, true, id, n);
+    $('sheet').querySelectorAll('[data-run]').forEach(b => { b.onclick = () => startPlayer(buildSteps(d, +b.dataset.run), false, id, n); });
     const cardBtn = $('cardBtn');
     const img = cardBtn.querySelector('img');
     img.onerror = () => {
@@ -459,11 +676,8 @@
     };
     cardBtn.onclick = () => { $('lbImg').src = imgUrl(p, n); $('lbImg').alt = img.alt; $('lb').showModal(); $('lb').scrollTop = 0; };
     $('toggleBtn').onclick = () => {
-      saveNote();
-      if (st.completed[n]) { delete st.completed[n]; toast(`Day ${n} unmarked`); }
-      else { st.completed[n] = today(); toast(`Day ${n} complete! 💪`); }
-      save(id); render(); dlg.close();
-      if (doneOf(id) === p.total) toast('Challenge complete! 🎉');
+      setDone(id, n, !st.completed[n]);
+      dlg.close();
     };
     if (!dlg.open) dlg.showModal();
   }
@@ -475,7 +689,7 @@
       const dates = Object.values(st.completed).sort();
       st.runs.push({ started: dates[0], finished: dates[dates.length - 1] });
     }
-    st.completed = {}; st.notes = {};
+    st.completed = {};
     save(cur); render(); toast('New run started');
   }
 
@@ -492,7 +706,7 @@
   $('lb').addEventListener('close', () => { $('lbImg').removeAttribute('src'); });
   $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
   $('resetBtn').onclick = () => {
-    if (doneOf(cur) === 0 && !Object.keys(S().notes).length) return toast('Nothing to reset');
+    if (doneOf(cur) === 0) return toast('Nothing to reset');
     restart();
   };
 
